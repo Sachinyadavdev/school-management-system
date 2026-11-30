@@ -11,9 +11,10 @@ Verified on 2026-11-29 (Asia/Calcutta). Foundation only; next task:
 - Node 24.16.0, pnpm 11.5.1, Docker 29.9.3, Compose v5.7.0.
 - Next.js 16.4.6, NestJS 12.6.3, Prisma 7.10.1, TypeScript 5.9.3.
 - PostgreSQL 17; persistent volume `school-college-management_postgres_data`.
-- This machine denied binding localhost port 5432. The ignored root `.env` uses
+- This machine denied binding localhost port 5432. Verification used
   `POSTGRES_PORT=55432` and the same port in `DATABASE_URL`. The tracked example
-  defaults to 5432. No other database or service was stopped.
+  defaults to 5432. The user subsequently edited `.env` (see below).
+  No other database or service was stopped.
 
 ## Successful commands and checks
 
@@ -49,7 +50,8 @@ Verified on 2026-11-29 (Asia/Calcutta). Foundation only; next task:
 14. After stopping development servers, `pnpm --filter @school/web start`
     served the production page. With the API stopped, an HTTP assertion confirmed
     **API unreachable**. `pnpm --filter @school/api start` then started the
-    compiled API successfully.
+    compiled API successfully. HTTP assertions confirmed both production apps
+    returned the healthy state.
 
 Persisted record IDs after two seeds and database restart:
 
@@ -68,6 +70,16 @@ Persisted record IDs after two seeds and database restart:
   switched API watching to `tsx watch`, and corrected the compiled API entry path.
 - All requested functional checks ran. Page verification used actual rendered
   HTTP responses, not a visual browser inspection. No deployment was requested.
+- During the final check, the root `.env` was externally edited: `POSTGRES_DB`
+  became `schooldb`, `POSTGRES_USER` became `postgres`, and `DATABASE_URL`
+  targeted `sachin`. A subsequent `prisma migrate status` failed against `sachin`.
+  The user explicitly requested keeping these edited settings, so they remain
+  unchanged. They do not match the verified volume. Before the next run, align
+  `POSTGRES_DB` and the database in `DATABASE_URL`, and provision matching
+  credentials/database or choose the verified configuration. Merely changing
+  Compose environment values does not reinitialize an existing PostgreSQL volume.
+  The verified database is still `school_college_dev`, owned by `school_app`,
+  on localhost port 55432; its seeded records remain persisted.
 - App servers are stopped after verification; PostgreSQL is left running with
   the seeded volume. Run `pnpm dev` to resume, or `pnpm db:down` to stop the
   database while preserving its volume.
