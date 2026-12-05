@@ -1,6 +1,76 @@
 # Foundation status
 
-## Current task — F012: Institution and Campus records, uniqueness, and modern UI
+## Current task — F013: verify login, logout, password hashing, and protected account UI
+
+Status: **complete** (with explicit Chrome DevTools blocker reported below).
+Verified 2026-12-05 (Asia/Calcutta).
+Scope: verify the existing login, logout, password hashing, and protected
+`/account` UI workflow and its acceptance condition (demo user sign in, page
+refresh, sign out, and losing access to `/account` afterward) using the modern
+UI refreshed in F012 without changing code, schema, or existing records.
+
+### What works (reused existing implementation)
+
+- **Password hashing (`apps/api/src/auth/password.ts`):** salted asynchronous
+  scrypt (`N=32768`, `r=8`, `p=3`, 16-byte salt, 64-byte key) compared with
+  `timingSafeEqual`, plus dummy-hash checks on unknown emails.
+- **Session & endpoints (`apps/api/src/auth/auth.service.ts`,
+  `auth.controller.ts`):** `POST /api/auth/login`, `GET /api/auth/me`
+  (`no-store`, session-only identity), and `POST /api/auth/logout` (deletes
+  DB `Session` row). Random 256-bit tokens are stored as SHA-256 hashes in
+  PostgreSQL with 8-hour expiry and per-email/IP rate limiting.
+- **Modern UI & server actions (`apps/web/app/login/page.tsx`,
+  `apps/web/app/account/page.tsx`, `apps/web/app/page.tsx`, `auth-actions.ts`):**
+  `/login` renders the modern authentication card (or redirects signed-in users
+  to `/account`), sets `HttpOnly` / `SameSite=Lax` / host-only `school_session`
+  cookies, `/account` checks `currentAccount()` on every request (`force-dynamic`)
+  and survives refresh, and `logout` revokes the DB session before clearing the
+  cookie and redirecting to `/login?signedOut=1`.
+
+### Checks actually run in F013
+
+- Inspected `apps/api/src/auth/auth.service.ts` and
+  `apps/api/src/auth/password.ts` (alongside the F012 web UI files).
+- Reused the user's running `pnpm dev` servers (started 4:34:24 PM on ports
+  `3000` and `3001`; left running untouched).
+- `pnpm test:auth` against the running web/API/PostgreSQL stack: **passed**
+  (OWASP scrypt hashing, anonymous `/account` `307 -> /login` and `/api/auth/me`
+  `401`, invalid credentials denial, real Next.js form sign-in, `HttpOnly` /
+  `SameSite=Lax` cookie + SHA-256 session storage, signed-in `/login` redirect
+  & Home nav update, `/account` refresh persistence, cross-origin CSRF rejection,
+  sign-out revocation + loss of `/account` and `/api/auth/me` access, expired /
+  forged token denial, and login throttling; only its unique synthetic user and
+  sessions were created and removed).
+- **Browser verification blocker:** Chrome DevTools could not connect
+  (`DevToolsActivePort` missing at `C:\Users\YC COMPUTER\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`;
+  remote debugging disabled at `chrome://inspect/#remote-debugging`), so live
+  Chrome visual inspection of `/login` and `/account` could not be automated in
+  F013.
+- `git diff --check`: **passed** after updating `docs/STATUS.md`.
+- No source code, dependency, schema, migration, or database record changes were
+  needed.
+
+### How to verify and next action
+
+1. With `pnpm dev` running (create a private local demo account with `pnpm
+   db:demo:user` per `README.md` if needed), open
+   <http://localhost:3000/login>.
+2. Sign in with your email and password: expect redirect to
+   <http://localhost:3000/account> showing your name, email, and active
+   institution panel.
+3. Refresh `/account`: expect your session to remain signed in.
+4. Click **Sign out**: expect redirect to `/login?signedOut=1` (`You have
+   signed out.`).
+5. Visit <http://localhost:3000/account> directly: expect redirect back to
+   `/login`.
+
+Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
+automated Chrome UI verification; full real-form HTTP + database acceptance
+(`pnpm test:auth`) passed.
+Next: **F014 — membership management UI, roles, and permissions**; this auth
+verification task used F013.
+
+## F012: Institution and Campus records, uniqueness, and modern UI
 
 Status: **complete** (with explicit Chrome DevTools blocker reported below).
 Verified 2026-12-05 (Asia/Calcutta).
@@ -99,8 +169,8 @@ campuses scoped to the user's authorized memberships.
 Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
 automated Chrome rendering inspection; full SSR HTML, form actions, API, and
 build checks passed.
-Next: **F013 — membership management UI, roles, and permissions**; this
-Institution & Campus UI/verification task used F012.
+Next: **F014 — membership management UI, roles, and permissions**; this
+Institution & Campus UI/verification task used F012 and auth verification used F013.
 
 ## F011: verify local startup flow and database-health display
 
@@ -319,9 +389,10 @@ Run from the repository root (`school-management-system`):
 - Live `pnpm dev` server availability, browser UI checks, `pnpm typecheck`,
   `pnpm build`, `pnpm test:auth`, and `pnpm test:memberships` were not rerun in
   F009.
-- Next: **F013 — membership management UI, roles, and permissions**;
+- Next: **F014 — membership management UI, roles, and permissions**;
   foundation re-verification used F009, startup repair used F010, startup
-  re-verification used F011, and Institution & Campus UI/verification used F012.
+  re-verification used F011, Institution & Campus UI/verification used F012,
+  and auth verification used F013.
 
 ## F008: redirect signed-in users away from login
 
@@ -839,7 +910,7 @@ mismatch is superseded by today's successful probe; no environment repair was ma
 - An isolated test database and credentials have not been identified or created.
   Do not use the configured database for future mutating tests.
 
-## Exact next action — F013: membership management UI, roles, and permissions
+## Exact next action — F014: membership management UI, roles, and permissions
 
 On the next request, define the required membership roles, bootstrap access, and
 allowed actions, then implement a reachable, protected membership-management
