@@ -1,6 +1,126 @@
 # Foundation status
 
-## Current task — F009: verify current project foundation and database connectivity
+## Current task — F011: verify local startup flow and database-health display
+
+Status: **complete** (with explicit browser-tool blocker reported below).
+Verified 2026-12-05 (Asia/Calcutta).
+Scope: verify the existing local startup flow (`pnpm dev`), backend PostgreSQL
+health endpoint (`GET /api/health` in `apps/api/src/main.ts`), dynamic web health
+page (`/` in `apps/web/app/page.tsx`), and documented startup commands in
+`README.md` without modifying application code or database records.
+
+### What works (reused existing implementation)
+
+- `GET /api/health` in `apps/api/src/main.ts` executes `SELECT 1` through
+  Prisma and returns HTTP `200` with `{"status":"ok","database":"available"}`
+  (or sanitized `503` when unavailable).
+- `/` in `apps/web/app/page.tsx` (`dynamic = 'force-dynamic'`, `cache:
+  'no-store'`) fetches `/api/health` and renders **All systems operational** and
+  **The API successfully queried PostgreSQL.** when healthy.
+- `README.md` already documents the exact local startup commands (`pnpm
+  db:check`, `pnpm dev`, `http://localhost:3000`,
+  `http://localhost:3001/api/health`, `Ctrl+C` cleanup); no changes were needed.
+
+### Checks actually run in F011
+
+- Started `pnpm dev` outside the sandbox: `@school/web` (`127.0.0.1:3000`,
+  Ready in `1257ms`) and `@school/api` (`127.0.0.1:3001`, NestJS mapped
+  `/api/health`, `/api/auth/*`, `/api/institutions/*`) both started cleanly.
+- Live backend & web HTTP checks against the running `pnpm dev` instance:
+  - `GET http://127.0.0.1:3001/api/health` → HTTP `200`,
+    `{"status":"ok","database":"available"}`.
+  - `GET http://127.0.0.1:3000/` → HTTP `200`, rendered HTML containing
+    `<title>School and College Management System</title>`, **All systems
+    operational**, and **The API successfully queried PostgreSQL.**.
+- **Browser verification blocker:** the browser subagent could not attach to
+  Chrome (`Could not find DevToolsActivePort for chrome at
+  C:\Users\YC COMPUTER\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`;
+  Chrome remote debugging was not active / enabled at
+  `chrome://inspect/#remote-debugging`), so interactive rendering in a live
+  Chrome tab could not be checked by automation in F011.
+- Stopped the verification `pnpm dev` instance and confirmed ports
+  `3000`/`3001`, project `node.exe` processes, and `apps/web/.next/dev/lock` are
+  clear.
+- `git diff --check`: **passed** after updating `docs/STATUS.md`.
+
+### How to verify and next action
+
+1. From the repository root (with PostgreSQL running), run:
+   ```powershell
+   pnpm db:check
+   pnpm dev
+   ```
+2. Open <http://localhost:3000> in Chrome (or enable remote debugging at
+   `chrome://inspect/#remote-debugging` for automated browser checks).
+3. Expected result: **System health** displays **All systems operational** and
+   **The API successfully queried PostgreSQL.** Refreshing re-runs the check.
+   Press `Ctrl+C` in the dev terminal when done.
+
+Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
+automated Chrome verification; live HTTP/SSR HTML verification of the running
+app passed. No app-code, schema, or database changes were made.
+Next: **F012 — membership management UI, roles, and permissions**; this startup
+re-verification used F011.
+
+## F010: diagnose and resolve `@school/web` dev startup failure
+
+Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
+Scope: investigate why `pnpm dev` / `@school/web` `dev` (`next dev --hostname
+127.0.0.1 --port 3000`) exited with status 1, clean up any stale local process or
+lock state without changing application code or database records, verify `pnpm
+dev` starts both apps cleanly, and leave ports `3000`/`3001` free for the user.
+
+### Diagnosis and resolution
+
+- Process and filesystem inspection on the host found no listener remaining on
+  ports `3000`/`3001`, an orphan API watcher (`tsx watch src/main.ts`, PID
+  `25272`, started at 4:00:14 PM from the failed `pnpm dev` launch whose parent
+  process had exited), and `apps/web/.next/dev/lock` present during the initial
+  check.
+- Running `next dev` inside an isolated sandbox also failed with
+  `EADDRINUSE: address already in use 127.0.0.1:3000` (port/loopback restriction),
+  whereas outside the sandbox `next dev` started once the lock/port conflict was
+  clear.
+- Stopped only the orphan repo watcher (`PID 25272`); no unrelated processes,
+  PostgreSQL services, `.env`, or source files were modified.
+
+### Checks actually run in F010
+
+- Inspected host TCP listeners (`netstat -ano`), running `node.exe` / project
+  processes, and `apps/web/.next/dev` lock/log files: identified orphan API
+  watcher `PID 25272` and cleared it.
+- `pnpm --filter @school/web dev` outside the sandbox: **passed** (`Ready in
+  790ms` on `http://127.0.0.1:3000`), then stopped.
+- `pnpm dev` outside the sandbox: **passed** (`apps/web dev` ready in `963ms` on
+  `127.0.0.1:3000`; `apps/api dev` Nest application started on `127.0.0.1:3001`
+  with `/api/health`, `/api/auth/*`, and `/api/institutions/*` routes mapped).
+- Live HTTP checks against that running `pnpm dev` instance:
+  - `GET http://127.0.0.1:3001/api/health` → HTTP `200`,
+    `{"status":"ok","database":"available"}`.
+  - `GET http://127.0.0.1:3000/` → HTTP `200`.
+  - `GET http://127.0.0.1:3000/login` → HTTP `200`.
+- Stopped the verification `pnpm dev` instance and confirmed zero project
+  `node.exe` processes remain, ports `3000`/`3001` have no listeners, and
+  `apps/web/.next/dev/lock` is absent (`False`).
+- `git diff --check`: **passed** after updating `docs/STATUS.md`.
+- No source code, dependency, schema, migration, or database change was needed.
+
+### How to verify and next action
+
+Run `pnpm dev` once from the repository root in a normal (unsandboxed) terminal
+while no other Next.js dev server is running on port `3000` or holding
+`apps/web/.next/dev/lock`. Wait for Next.js `Ready` and NestJS `Nest application
+successfully started`, then open <http://localhost:3000> (or
+<http://127.0.0.1:3000>). Stop both apps with Ctrl+C before starting another
+instance.
+
+No blocker remains. Unknown: the exact upstream process or terminal that held
+port `3000` or `apps/web/.next/dev/lock` at the moment of the user's 4:00 PM
+`pnpm dev` run had already exited before host port inspection ran.
+Next: **F012 — membership management UI, roles, and permissions**; startup
+repair used F010 and startup re-verification used F011.
+
+## F009: verify current project foundation and database connectivity
 
 Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
 Scope: inspect project instructions, package manifests, database configuration,
@@ -97,8 +217,9 @@ Run from the repository root (`school-management-system`):
 - Live `pnpm dev` server availability, browser UI checks, `pnpm typecheck`,
   `pnpm build`, `pnpm test:auth`, and `pnpm test:memberships` were not rerun in
   F009.
-- Next: **F010 — membership management UI, roles, and permissions**; this
-  verification task used F009.
+- Next: **F012 — membership management UI, roles, and permissions**;
+  foundation re-verification used F009, startup repair used F010, and startup
+  re-verification used F011.
 
 ## F008: redirect signed-in users away from login
 
@@ -616,7 +737,7 @@ mismatch is superseded by today's successful probe; no environment repair was ma
 - An isolated test database and credentials have not been identified or created.
   Do not use the configured database for future mutating tests.
 
-## Exact next action — F010: membership management UI, roles, and permissions
+## Exact next action — F012: membership management UI, roles, and permissions
 
 On the next request, define the required membership roles, bootstrap access, and
 allowed actions, then implement a reachable, protected membership-management
