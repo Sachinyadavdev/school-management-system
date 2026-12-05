@@ -10,7 +10,24 @@ export default async function AccountPage({ searchParams }: {
 }) {
   let account: Account | null;
   try { account = await currentAccount(); } catch {
-    return <main><h1>Account unavailable</h1><p role="alert">We cannot verify your session right now. Please refresh to try again.</p><Link href="/">Home</Link></main>;
+    return (
+      <main>
+        <header className="topbar">
+          <Link href="/" className="brand">
+            <span className="brand-mark" aria-hidden="true">SC</span>
+            <span>School &amp; College</span>
+          </Link>
+          <nav aria-label="Account"><Link href="/">Home</Link></nav>
+        </header>
+        <section>
+          <h1>Account unavailable</h1>
+          <p role="alert" className="alert alert-danger">
+            We cannot verify your session right now. Please refresh to try again.
+          </p>
+          <Link href="/" className="btn-link">Home</Link>
+        </section>
+      </main>
+    );
   }
   if (!account) redirect('/login');
   let context: InstitutionContext | null = null;
@@ -21,39 +38,96 @@ export default async function AccountPage({ searchParams }: {
   const institutionError = params.institution === 'forbidden' ? 'You do not have access to that institution.'
     : params.institution === 'invalid' ? 'Choose an institution from your memberships.'
     : params.institution === 'unavailable' ? 'Your institution could not be changed. Please try again.' : null;
-  return <main>
-    <Link href="/">Home</Link>
-    <h1>Your account</h1>
-    <section>
-      <h2>Signed in as {account.name}</h2>
-      <p>{account.email}</p>
-      <p>Your session stays active when you refresh this page.</p>
-      {params.error === 'logout' && <p role="alert" className="unavailable">Sign-out could not be completed. Please try again.</p>}
-      <form action={logout}><button type="submit">Sign out</button></form>
-    </section>
-    <section aria-labelledby="institution-heading">
-      <h2 id="institution-heading">Active institution</h2>
-      {contextUnavailable ? <p role="alert">Your institutions are temporarily unavailable. Please refresh to try again.</p>
-        : context && <>
-          <p id="active-institution">{context.activeInstitution
-            ? `Current institution: ${context.activeInstitution.name} (${context.activeInstitution.code})`
-            : 'No active institution selected.'}</p>
-          {params.institution === 'updated' && <p role="status">Your active institution has been updated.</p>}
-          {institutionError && <p role="alert" className="unavailable">{institutionError}</p>}
-          {context.institutions.length === 0
-            ? <p>You do not have any institution memberships yet. Contact your administrator to request access.</p>
-            : <form id="institution-selector" action={selectInstitution} className="auth-form">
-              <label htmlFor="institutionId">Institution</label>
-              <select id="institutionId" name="institutionId" defaultValue={context.activeInstitution?.id ?? ''} required>
-                <option value="" disabled>Choose an institution</option>
-                {context.institutions.map((institution) => <option key={institution.id} value={institution.id}>
-                  {institution.name} ({institution.code}) — {institution.type === 'SCHOOL' ? 'School' : 'College'}
-                </option>)}
-              </select>
-              <button type="submit">Use institution</button>
-              <p className="muted">This choice applies to your current session. Your account stays the same.</p>
-            </form>}
-        </>}
-    </section>
-  </main>;
+  return (
+    <main>
+      <header className="topbar">
+        <Link href="/" className="brand">
+          <span className="brand-mark" aria-hidden="true">SC</span>
+          <span>School &amp; College</span>
+        </Link>
+        <nav aria-label="Primary">
+          <Link href="/">Home</Link>
+          <Link href="/institutions">Institutions</Link>
+          <Link href="/account" aria-current="page">My account</Link>
+        </nav>
+      </header>
+
+      <div className="page-header">
+        <p className="eyebrow">ACCOUNT &amp; CONTEXT</p>
+        <h1>Your account</h1>
+        <p className="intro">Manage your current session and switch between your authorized institutions.</p>
+      </div>
+
+      <div className="grid-2">
+        <section aria-labelledby="profile-heading">
+          <h2 id="profile-heading">Signed in as {account.name}</h2>
+          <p className="muted" style={{ marginTop: 0 }}>{account.email}</p>
+          <p>Your session stays active when you refresh this page.</p>
+          {params.error === 'logout' && (
+            <p role="alert" className="alert alert-danger">Sign-out could not be completed. Please try again.</p>
+          )}
+          <form action={logout}>
+            <button type="submit" className="button-secondary">Sign out</button>
+          </form>
+        </section>
+
+        <section aria-labelledby="institution-heading">
+          <div className="card-header">
+            <h2 id="institution-heading" style={{ margin: 0 }}>Active institution</h2>
+            {context?.activeInstitution && (
+              <span className={context.activeInstitution.type === 'SCHOOL' ? 'badge badge-school' : 'badge badge-college'}>
+                {context.activeInstitution.type === 'SCHOOL' ? 'School' : 'College'}
+              </span>
+            )}
+          </div>
+
+          {contextUnavailable ? (
+            <p role="alert" className="alert alert-danger">
+              Your institutions are temporarily unavailable. Please refresh to try again.
+            </p>
+          ) : context && (
+            <>
+              <p id="active-institution">
+                {context.activeInstitution
+                  ? `Current institution: ${context.activeInstitution.name} (${context.activeInstitution.code})`
+                  : 'No active institution selected.'}
+              </p>
+              {params.institution === 'updated' && (
+                <p role="status" className="alert alert-success">Your active institution has been updated.</p>
+              )}
+              {institutionError && <p role="alert" className="alert alert-danger">{institutionError}</p>}
+              {context.institutions.length === 0 ? (
+                <p className="empty-box">
+                  You do not have any institution memberships yet. Contact your administrator to request access.
+                </p>
+              ) : (
+                <form id="institution-selector" action={selectInstitution} className="auth-form">
+                  <div className="field">
+                    <label htmlFor="institutionId">Institution</label>
+                    <select id="institutionId" name="institutionId" defaultValue={context.activeInstitution?.id ?? ''} required>
+                      <option value="" disabled>Choose an institution</option>
+                      {context.institutions.map((institution) => (
+                        <option key={institution.id} value={institution.id}>
+                          {institution.name} ({institution.code}) — {institution.type === 'SCHOOL' ? 'School' : 'College'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button type="submit">Use institution</button>
+                  <p className="muted" style={{ margin: 0 }}>
+                    This choice applies to your current session. Your account stays the same.
+                  </p>
+                </form>
+              )}
+              <div className="actions-row">
+                <Link href="/institutions" className="btn-link btn-link-secondary">
+                  View institutions &amp; campuses
+                </Link>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </main>
+  );
 }

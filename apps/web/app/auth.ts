@@ -6,6 +6,9 @@ export const apiUrl = () => process.env.API_URL ?? 'http://127.0.0.1:3001';
 export type Account = { id: string; name: string; email: string };
 export type Institution = { id: string; code: string; name: string; type: 'SCHOOL' | 'COLLEGE' };
 export type InstitutionContext = { institutions: Institution[]; activeInstitution: Institution | null };
+export type Campus = { id: string; code: string; name: string; createdAt: string };
+export type InstitutionDirectoryItem = Institution & { campuses: Campus[] };
+export type InstitutionDirectory = { institutions: InstitutionDirectoryItem[]; activeInstitutionId: string | null };
 
 async function authenticatedGet<T>(path: string): Promise<T | null> {
   const token = (await cookies()).get(sessionCookie)?.value;
@@ -21,3 +24,4 @@ async function authenticatedGet<T>(path: string): Promise<T | null> {
 
 export const currentAccount = () => authenticatedGet<Account>('/api/auth/me');
 export const currentInstitutionContext = () => authenticatedGet<InstitutionContext>('/api/institutions/context');
+export const currentInstitutionDirectory = () => authenticatedGet<InstitutionDirectory>('/api/institutions/directory');
