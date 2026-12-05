@@ -1,5 +1,80 @@
 # Foundation status
 
+## Current task — F002: verify local startup and database health
+
+Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
+Acceptance met: the running web application reports a successful PostgreSQL check.
+This request assigns F002 to startup verification; the previously proposed login
+and membership task is now **F003** and was not started.
+
+### What works and what changed
+
+- Reused the existing `GET /api/health` handler in `apps/api/src/main.ts`. Every
+  request executes `SELECT 1` through Prisma; success returns HTTP 200 with
+  `{"status":"ok","database":"available"}`. The existing failure path returns
+  a sanitized 503 without raw errors or credentials.
+- Reused the dynamic Next.js home page in `apps/web/app/page.tsx`. It fetches the
+  API with `cache: 'no-store'` and displays the actual response.
+- No missing application implementation was found. Only README and this status
+  were updated; application code, packages, lockfile, schema, migrations, records,
+  and the existing `.env` were preserved.
+- The initial `pnpm dev` attempt encountered `EADDRINUSE` on port 3000. Existing
+  project servers were running and showed API 503 / **Database unavailable**.
+  A fresh `pnpm db:check` passed. Process metadata showed those servers started
+  before the root `.env` was last edited. Restarting only this project's web/API
+  processes with the existing command restored health, consistent with stale
+  process configuration. No PostgreSQL service was stopped or reconfigured.
+
+### Actual local startup commands
+
+From the repository root, with the existing PostgreSQL service available and
+the existing root `.env` intact:
+
+```powershell
+pnpm db:check
+pnpm dev
+```
+
+`pnpm dev` runs `pnpm --parallel --filter @school/web --filter @school/api dev`:
+Next.js binds to `127.0.0.1:3000`; NestJS runs through `tsx watch src/main.ts`
+and binds to `127.0.0.1:3001`. For separate terminals, use
+`pnpm --filter @school/web dev` and `pnpm --filter @school/api dev` instead.
+
+Open <http://localhost:3000>. Expected text: **All systems operational** and
+**The API successfully queried PostgreSQL.** In another terminal,
+`curl.exe -i http://localhost:3001/api/health` should report HTTP 200 and the
+JSON shown above. Keep the dev terminal running; Ctrl+C stops both apps.
+Restart both after editing `.env`. Do not launch duplicate instances on the same
+ports. No database startup, migration, seed, or install command was needed.
+
+### Checks actually run in F002
+
+- `pnpm db:check` outside the execution sandbox: **passed** using the existing
+  connection and a READ ONLY transaction. Migration metadata still shows
+  `20261129160302_init` applied and not rolled back.
+- `pnpm dev` after restarting the identified project processes: **passed**;
+  Next.js ready and NestJS health route registered on the expected ports.
+- Two successive HTTP checks: API **200**, `status=ok`, `database=available`;
+  web **200**, expected title, healthy status, and PostgreSQL success detail.
+- Browser inspection of <http://127.0.0.1:3000/>: confirmed the visible system
+  health section displays **All systems operational** and **The API successfully
+  queried PostgreSQL.**
+- `git diff --check`: **passed**. No typecheck/build rerun was necessary because
+  only documentation changed. The live startup and browser/HTTP checks directly
+  verified this task's acceptance condition.
+
+### Handoff and limits
+
+- No unresolved blocker. Both restarted development apps are left running for
+  inspection; PostgreSQL was left untouched. The execution environment needed
+  outside-sandbox access to inspect the host processes and reach the database.
+- No failure injection, service stop, production build, or record inspection was
+  performed. The old API's 503 and the page's unavailable state were observed
+  before restart; no new outage was induced.
+- Next action: **F003 — login and institution membership**, scoped below.
+
+## Previous task history
+
 ## F001 — Inspect the existing foundation and verify connectivity
 
 Status: **complete**. Updated 2026-12-05 (Asia/Calcutta).
@@ -39,7 +114,7 @@ The database connection was preserved without printing its URL or credentials.
   on an isolated test database. The old `db:verify` prints demo rows/raw errors;
   it was not used for this inspection. Prefer the new safe `db:check` for connectivity.
 - No login, membership model, authenticated screen, or record authorization exists
-  in the inspected application entry points and schema. These belong to F002.
+  in the inspected application entry points and schema. These now belong to F003.
 - Root `AGENTS.md` now records the seven working rules and Docker-free operation.
   Existing `apps/web/AGENTS.md` remains unchanged.
 - Removed legacy `compose.yaml` and Docker-backed `db:up`/`db:down` scripts;
@@ -121,7 +196,7 @@ mismatch is superseded by today's successful probe; no environment repair was ma
 - An isolated test database and credentials have not been identified or created.
   Do not use the configured database for future mutating tests.
 
-## Exact next action — F002: login and institution membership
+## Exact next action — F003: login and institution membership
 
 On the next request, inspect only authentication/membership-relevant code and
 confirm the login/bootstrap requirements and an isolated verification database.
@@ -129,5 +204,5 @@ Then implement login and institution membership using the existing stack and
 Prisma migration workflow, connect the screen/API/database, and enforce institution
 scope and record permissions on the server. Use isolated synthetic identities for
 verification. Run focused checks per slice, update this status after each slice,
-and run typecheck/build plus scoped authorization checks at the F002 milestone gate.
-Do not begin student records, attendance, fees, Redis, or file storage in F002.
+and run typecheck/build plus scoped authorization checks at the F003 milestone gate.
+Do not begin student records, attendance, fees, Redis, or file storage in F003.

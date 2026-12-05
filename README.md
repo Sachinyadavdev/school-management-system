@@ -28,8 +28,28 @@ pnpm db:check
 pnpm dev
 ```
 
+Run these commands from the repository root. Keep the `pnpm dev` terminal open;
+it starts both the web app and API. Wait for Next.js to report ready and NestJS
+to report that the application started, then open the web URL below. A successful
+check displays **All systems operational** and **The API successfully queried
+PostgreSQL.** Refreshing the page checks again.
+
 - Web: <http://localhost:3000>
 - API health: <http://localhost:3001/api/health>
+
+To check the API separately in another PowerShell terminal:
+
+```powershell
+curl.exe -i http://localhost:3001/api/health
+```
+
+Expect HTTP 200 with `{"status":"ok","database":"available"}`.
+Stop both apps with Ctrl+C in the terminal running `pnpm dev`. After changing
+the root `.env`, stop and restart **both apps** to load the new settings. If
+`pnpm db:check` succeeds but an older running API returns 503, restart the apps
+before changing any database settings. An `EADDRINUSE` error means a process
+already occupies the port: use the existing project instance or stop that
+project's dev terminal before starting another; do not stop unrelated services.
 
 `db:check` runs SELECT 1 and reads migration metadata in a read-only transaction.
 It does not print credentials, connection URLs, raw database errors, or app records.
