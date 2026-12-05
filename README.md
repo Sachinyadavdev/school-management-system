@@ -132,12 +132,54 @@ Comparison uses [`timingSafeEqual`](https://nodejs.org/api/crypto.html#cryptotim
 Opaque random session tokens expire after eight hours; only their SHA-256 hashes
 are stored in PostgreSQL. The browser cookie is HttpOnly, SameSite=Lax, host-only,
 and Secure in production (production requires HTTPS). Next.js server actions
-check the request origin, and the API returns only the session owner's public
-account fields. No institution data is exposed by this account feature.
+check the request origin, and the account API returns only the session owner's
+public account fields. Institution access is checked separately through memberships.
 
 Login is rate-limited in the local API process (10 attempts per email and 100 per
-source IP per five minutes). Membership, registration, password recovery, and
+source IP per five minutes). Registration, password recovery, and
 distributed rate limiting are not part of this task.
+
+## Institution memberships and selection
+
+Account identity is independent of membership: one account can belong to zero,
+one, or many institutions. After signing in, open <http://localhost:3000/account>.
+Under **Active institution**, choose a school/college and click **Use institution**.
+Only your memberships appear. The choice survives refresh in that session and
+does not change your account or another browser session. A new login starts with
+no institution selected. Accounts without memberships can still sign in and out.
+
+For local administrative setup, link an **existing account** and **existing
+institution** using the command below. Run each line separately; when Read-Host
+asks for a value, enter the value before running the next command:
+
+```powershell
+$env:MEMBERSHIP_USER_EMAIL = Read-Host 'Existing login email'
+$env:MEMBERSHIP_INSTITUTION_CODE = Read-Host 'Existing institution code'
+pnpm db:membership:add
+Remove-Item Env:\MEMBERSHIP_USER_EMAIL, Env:\MEMBERSHIP_INSTITUTION_CODE -ErrorAction SilentlyContinue
+```
+
+Repeat for another institution code to give the same user a second membership.
+Use the exact code of an institution already in your database (for example,
+DEMO-SCHOOL or DEMO-COLLEGE only if you already have those records). This local
+command requires database access and is an administrative operation, not a
+public self-enrollment endpoint. It creates missing memberships, preserves
+existing ones, and never changes account credentials or institution records.
+No memberships are automatically granted to existing users by the migration.
+
+`GET /api/institutions/context` lists only the authenticated user's institutions
+and current selection. `POST /api/institutions/active` accepts an institution ID
+and checks the current user's membership on the server before saving the choice
+to their session. Request bodies, query strings, and headers cannot substitute
+another user's identity. An inaccessible institution returns 403 and leaves the
+previous selection intact. Removing a membership clears any session selection
+that references it, and every context request rechecks live memberships.
+
+With both local apps running, run `pnpm test:memberships` to verify switching,
+refresh, identity/session isolation, and forged-request denial. It creates unique
+synthetic users/institutions and cleans up only their records afterward. It also
+checks membership uniqueness, removal, zero-membership accounts, CSRF rejection,
+and session invalidation after logout. Credentials and tokens are not printed.
 
 ## Commands
 
@@ -147,6 +189,8 @@ distributed rate limiting are not part of this task.
 | Isolated, rollback-only seed verification | `pnpm db:test:seed` |
 | Create a private local demo user without overwriting an account | `pnpm db:demo:user` |
 | Login/refresh/logout acceptance checks with synthetic-user cleanup | `pnpm test:auth` |
+| Link an existing account and institution locally | `pnpm db:membership:add` |
+| Switching and authorization checks with synthetic-fixture cleanup | `pnpm test:memberships` |
 | Both development apps | `pnpm dev` |
 | Web only | `pnpm --filter @school/web dev` |
 | API only | `pnpm --filter @school/api dev` |

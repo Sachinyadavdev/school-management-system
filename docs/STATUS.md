@@ -1,6 +1,89 @@
 # Foundation status
 
-## Current task — F004: login, logout, and protected account page
+## Current task — F005: institution memberships and active selection
+
+Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
+Scope: keep account identity separate from membership, connect an account-page
+selector to server-enforced membership checks, and prove switching/tamper denial.
+
+### What works and what changed
+
+- Added Membership as a separate User-to-Institution relation, unique on
+  `(userId, institutionId)`. User identity, credentials, and `/api/auth/me` response
+  remain independent of memberships. No roles or automatic access grants added.
+- Added nullable `Session.activeMembershipId`. A new session starts unselected;
+  the selection survives refresh and is independent of other sessions. Deleting
+  a membership sets referencing session selections to null. Every context read
+  queries the user's live memberships rather than trusting a saved institution ID.
+- Added authenticated `GET /api/institutions/context` and
+  `POST /api/institutions/active`. Identity comes only from the existing validated
+  session. Selection validates the institution ID and checks membership before
+  an UPDATE that rechecks session expiry and membership. Unauthorized selections
+  return 403 without changing the current selection; malformed input returns 400.
+  Both endpoints are uncached and sanitize database errors.
+- `/account` now renders the current institution, a labeled selector containing
+  only the user's memberships, and a Use institution action. Zero-membership
+  accounts remain usable with an access-request message. API errors and denied
+  selections have user-facing messages. Existing login/logout still work.
+- Reused the existing session authentication, same-origin server-action guard,
+  database factory, and HTTP form-test helpers. No dependencies were added and
+  package-manager/lockfile versions were preserved.
+- Added local administrative command `pnpm db:membership:add`, using
+  MEMBERSHIP_USER_EMAIL and MEMBERSHIP_INSTITUTION_CODE. It only links existing
+  users/institutions and preserves existing memberships. README documents it.
+
+### Migration and preservation
+
+Generated `20261205094627_institution_memberships` with
+`prisma migrate dev --name institution_memberships` against a uniquely named
+temporary database. It applied successfully there; only that temporary database
+was removed. Reviewed the additive SQL and applied it through `pnpm db:migrate`.
+It adds Membership, its uniqueness/foreign keys, and nullable session selection.
+Existing account, institution, campus, and session records were retained. No
+existing user was granted membership, and `.env` was unchanged. No Docker command,
+database reset, seed against existing records, or PostgreSQL service change ran.
+
+### Checks actually run in F005
+
+- Isolated migration generation/application and `pnpm db:migrate`: **passed**.
+- `pnpm typecheck`: **passed** for both apps after Prisma generation.
+- `pnpm build`: **passed** for both apps; account/login remain dynamic.
+- `pnpm dev`: **passed**, both apps listening on 3000/3001.
+- `pnpm test:memberships`: **passed** against the running web/API/database:
+  - A user with two memberships selected school, college, then school using the
+    actual Next.js server-action form. The rendered selection survived refresh.
+  - `/api/auth/me` and the user record remained identical across switches. A
+    second session for the same user retained its own independent selection.
+  - A user with one membership saw only that institution. Forged API and form
+    requests for another institution were denied; the saved session was unchanged.
+    Supplied user/membership IDs, query parameters, and headers did not widen scope.
+  - Duplicate memberships were rejected. Anonymous, invalid-input, and cross-origin
+    requests were denied. Removing an active membership cleared selection and
+    blocked reselection while leaving account login usable. Logout denied access
+    to institution endpoints using the old token.
+  - Only this run's synthetic users, institutions, memberships, and sessions were
+    deleted during exact-ID cleanup. No credentials or existing records were printed.
+- `pnpm test:auth`: **passed** again, including login/refresh/logout/replay denial.
+- `pnpm db:test:seed`: **passed** again with rollback-only synthetic fixtures.
+- `git diff --check`: **passed** (line-ending notices only).
+
+### How to test, limits, and next action
+
+Existing local startup remains `pnpm db:migrate`, `pnpm db:generate`, then
+`pnpm dev` (stop an older app instance before restarting after generation).
+Sign in at <http://localhost:3000/login>, open `/account`, choose an institution,
+click Use institution, and refresh. To grant your own local account access, use
+the README's `pnpm db:membership:add` steps with existing institution codes.
+No permanent synthetic test users or memberships were left behind.
+
+Repeat automated acceptance with `pnpm test:memberships` while both apps are
+running. It submits real web forms via HTTP; no manual browser credential entry
+or separate visual layout review was performed in F005. Both dev apps are left
+running. No unresolved blocker. Roles, membership administration screens, and
+permissions for future institution-owned records remain outside this task.
+Exact next action: **F006 — membership roles and record permissions**, scoped below.
+
+## F004: login, logout, and protected account page
 
 Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
 Scope: this request covers authentication and the current user's account only;
@@ -347,14 +430,13 @@ mismatch is superseded by today's successful probe; no environment repair was ma
 - An isolated test database and credentials have not been identified or created.
   Do not use the configured database for future mutating tests.
 
-## Exact next action — F005: institution membership and authorization
+## Exact next action — F006: membership roles and record permissions
 
-On the next request, inspect the existing session authentication and institution
-models, confirm membership/bootstrap rules, and implement institution membership
-with server-side institution scope and record permissions. Reuse F004 login;
-do not replace it. Connect the relevant screen/API/database and use isolated
-synthetic identities for cross-institution authorization checks. Follow the
-existing Prisma migration workflow on an isolated development database. Update
-this status per working slice, then run typecheck/build and authorization checks
-at the F005 milestone gate. Student records, attendance, fees, Redis, and file
-storage remain deferred.
+On the next request, define the required membership roles and their allowed
+actions, then implement server-enforced role/record permissions using F004
+sessions and F005 memberships. Recheck live membership and scope each future
+institution-owned query by the authorized active institution; a saved selection
+alone is not authorization. Use isolated fixtures for role and cross-institution
+denial tests, follow the existing migration workflow, and run typecheck/build at
+the milestone gate. Do not begin student records, attendance, fees, Redis, or
+file storage without a separately scoped request.

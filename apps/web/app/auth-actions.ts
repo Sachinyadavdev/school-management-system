@@ -55,3 +55,23 @@ export async function logout() {
   cookieStore.delete(sessionCookie);
   redirect('/login?signedOut=1');
 }
+
+export async function selectInstitution(formData: FormData) {
+  await requireSameOrigin();
+  const token = (await cookies()).get(sessionCookie)?.value;
+  if (!token) redirect('/login');
+  const institutionId = formData.get('institutionId');
+  if (typeof institutionId !== 'string' || institutionId.length !== 36) redirect('/account?institution=invalid');
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl()}/api/institutions/active`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ institutionId }), cache: 'no-store', signal: AbortSignal.timeout(5000),
+    });
+  } catch { redirect('/account?institution=unavailable'); }
+  if (response.status === 401) redirect('/login');
+  if (response.status === 403) redirect('/account?institution=forbidden');
+  if (response.status === 400) redirect('/account?institution=invalid');
+  if (!response.ok) redirect('/account?institution=unavailable');
+  redirect('/account?institution=updated');
+}

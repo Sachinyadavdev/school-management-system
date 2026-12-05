@@ -5,6 +5,8 @@ import { NestFactory } from '@nestjs/core';
 import { createDatabase } from './database';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
+import { InstitutionsController } from './institutions/institutions.controller';
+import { InstitutionsService } from './institutions/institutions.service';
 
 const database = createDatabase();
 
@@ -22,8 +24,11 @@ class HealthController {
 }
 
 @Module({
-  controllers: [HealthController, AuthController],
-  providers: [{ provide: AuthService, useFactory: () => new AuthService(database) }],
+  controllers: [HealthController, AuthController, InstitutionsController],
+  providers: [
+    { provide: AuthService, useFactory: () => new AuthService(database) },
+    { provide: InstitutionsService, inject: [AuthService], useFactory: (auth: AuthService) => new InstitutionsService(database, auth) },
+  ],
 })
 class AppModule {}
 

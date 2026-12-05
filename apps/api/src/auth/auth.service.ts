@@ -50,15 +50,19 @@ export class AuthService {
     return match?.[1];
   }
 
-  async account(authorization?: string) {
+  async session(authorization?: string) {
     const token = this.token(authorization);
     if (!token) throw new UnauthorizedException();
     const session = await this.database.session.findUnique({
       where: { tokenHash: tokenHash(token) }, include: { user: { select: publicUser } },
     });
     if (!session || session.expiresAt <= new Date()) throw new UnauthorizedException();
+    return session;
+  }
+
+  async account(authorization?: string) {
     // Identity is derived only from the session, never a caller-supplied user ID.
-    return session.user;
+    return (await this.session(authorization)).user;
   }
 
   async logout(authorization?: string) {

@@ -21,6 +21,7 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   sessions     Session[]
+  memberships  Membership[]
 }
 
 model Session {
@@ -29,9 +30,25 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+  activeMembershipId String? @db.Uuid
+  activeMembership Membership? @relation(fields: [activeMembershipId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([expiresAt])
+  @@index([activeMembershipId])
+}
+
+model Membership {
+  id            String      @id @default(uuid()) @db.Uuid
+  userId        String      @db.Uuid
+  institutionId String      @db.Uuid
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+  sessions      Session[]
+
+  @@unique([userId, institutionId])
+  @@index([institutionId])
 }
 
 model Institution {
@@ -42,6 +59,7 @@ model Institution {
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
   campuses  Campus[]
+  memberships Membership[]
 }
 
 model Campus {

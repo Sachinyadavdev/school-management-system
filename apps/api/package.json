@@ -12,6 +12,8 @@
     "db:test:seed": "tsx prisma/verify-seed.ts",
     "db:demo:user": "tsx prisma/demo-user.ts",
     "test:auth": "tsx prisma/verify-auth.ts",
+    "db:membership:add": "tsx prisma/add-membership.ts",
+    "test:memberships": "tsx prisma/verify-memberships.ts",
     "db:verify": "tsx prisma/verify.ts"
   },
   "dependencies": {
