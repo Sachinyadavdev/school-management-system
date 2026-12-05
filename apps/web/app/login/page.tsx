@@ -1,9 +1,21 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { login } from '../auth-actions';
+import { currentAccount } from '../auth';
 
 export default async function Login({ searchParams }: {
   searchParams: Promise<{ error?: string; signedOut?: string }>;
 }) {
+  let account;
+  try { account = await currentAccount(); } catch {
+    return <main>
+      <Link href="/">Home</Link>
+      <h1>Sign-in unavailable</h1>
+      <p role="alert">We cannot check your session right now. Please try again.</p>
+      <Link href="/login">Try again</Link>
+    </main>;
+  }
+  if (account) redirect('/account');
   const params = await searchParams;
   const message = params.error === 'invalid' ? 'Invalid email or password.'
     : params.error === 'limited' ? 'Too many sign-in attempts. Please try again later.'

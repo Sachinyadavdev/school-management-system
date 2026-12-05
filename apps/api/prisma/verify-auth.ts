@@ -49,6 +49,17 @@ async function main() {
     const me = await request(`${api}/me?userId=another-user`, { headers: authorization });
     assert.deepEqual(await me.json(), { id: user.id, name: user.name, email });
 
+    stage = 'signed-in login navigation';
+    for (const path of ['/login', '/login?error=invalid', '/login?signedOut=1']) {
+      const signedInLogin = await request(`${web}${path}`, { headers: { Cookie: cookie[0] } });
+      assert.equal(signedInLogin.status, 307);
+      assert.equal(signedInLogin.headers.get('location'), '/account');
+    }
+    const signedInHome = await request(web, { headers: { Cookie: cookie[0] } });
+    const signedInHomeHtml = await signedInHome.text();
+    assert.ok(!/<a\b[^>]*href="\/login"/.test(signedInHomeHtml));
+    assert.ok(/<a\b[^>]*href="\/account"/.test(signedInHomeHtml));
+
     stage = 'protected page and refresh';
     let accountHtml = '';
     for (let refresh = 0; refresh < 2; refresh++) {
@@ -79,6 +90,13 @@ async function main() {
     }
     assert.equal(await database.session.count({ where: { userId: createdId } }), 0);
 
+    stage = 'signed-out login navigation';
+    const signedOutLogin = await request(`${web}/login`, { headers: { Cookie: cookie[0] } });
+    assert.equal(signedOutLogin.status, 200);
+    assert.ok((await signedOutLogin.text()).includes('name="password"'));
+    const signedOutHome = await request(web);
+    assert.ok(/<a\b[^>]*href="\/login"/.test(await signedOutHome.text()));
+
     stage = 'expired and forged sessions';
     const expiredToken = randomBytes(32).toString('hex');
     await database.session.create({ data: {
@@ -86,6 +104,9 @@ async function main() {
     } });
     for (const token of [expiredToken, randomBytes(32).toString('hex')]) {
       assert.equal((await request(`${api}/me`, { headers: { Authorization: `Bearer ${token}` } })).status, 401);
+      const invalidSessionLogin = await request(`${web}/login`, { headers: { Cookie: `school_session=${token}` } });
+      assert.equal(invalidSessionLogin.status, 200);
+      assert.ok((await invalidSessionLogin.text()).includes('name="password"'));
     }
     stage = 'login throttling';
     const missingEmail = `missing-${randomUUID()}@example.test`;
@@ -96,7 +117,7 @@ async function main() {
       });
       assert.equal(result.status, attempt < 10 ? 401 : 429);
     }
-    console.log('PASS: password hashing; login; cookie flags; account refresh; logout; replay/expiry denial; CSRF rejection; throttling.');
+    console.log('PASS: password hashing; login; signed-in login redirect/navigation; account refresh; logout; signed-out form; replay/expiry denial; CSRF rejection; throttling.');
   } catch {
     console.error(`Authentication verification failed at: ${stage}. Details suppressed.`);
     process.exitCode = 1;

@@ -17,6 +17,14 @@
    never print `.env`, connection URLs, or raw database errors.
 4. For user-facing features, connect the relevant screen, backend action, and
    database. Enforce institution scope and record permissions on the server.
+   Every user or administrator feature must include a reachable UI for performing
+   and verifying its normal workflow, including necessary management/setup actions.
+   Reuse existing screens where possible and add navigation to new screens.
+   A backend endpoint, CLI command, or automated test alone does not complete a
+   feature unless the user explicitly requests a non-UI task. Provide clear
+   success, empty, validation, error, and permission-denied states as applicable.
+   Verify the workflow through the running browser UI as well as the relevant
+   backend checks; report any browser-verification blocker explicitly.
 5. Run the smallest relevant checks after each task. Run broader checks at
    milestone gates; document the gate and commands actually run. Do not claim
    historical checks were rerun.
@@ -25,6 +33,9 @@
    each working slice if a task is larger than expected.
 7. Keep the final response short: what changed, how the user can test it, and the
    next task ID.
+   For a feature, include its screen URL or navigation path, the user actions to
+   try, and the expected result. Record these UI verification steps and the checks
+   actually performed in `docs/STATUS.md`.
 
 ## Local operation
 

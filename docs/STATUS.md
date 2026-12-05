@@ -1,6 +1,192 @@
 # Foundation status
 
-## Current task — F005: institution memberships and active selection
+## Current task — F009: verify current project foundation and database connectivity
+
+Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
+Scope: inspect project instructions, package manifests, database configuration,
+migration history, and application entry points; verify read-only PostgreSQL
+connectivity; confirm `AGENTS.md` rules; record the current stack, commands,
+existing features, explicit unknowns, and next task in `docs/STATUS.md` without
+changing the schema or existing records.
+
+### Verified stack and configuration
+
+| Component | Actual configuration |
+| --- | --- |
+| Frontend | Next.js `16.4.6` App Router, React `19.2.0`, React DOM `19.2.0`, TypeScript `5.9.3`; `apps/web/app/layout.tsx`, `page.tsx`, `login/page.tsx`, `account/page.tsx` |
+| Backend | NestJS `12.6.3` (`@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express`), TypeScript `5.9.3`; `apps/api/src/main.ts` (`api` global prefix, `127.0.0.1:3001`) |
+| ORM / SQL tooling | PostgreSQL via Prisma `7.10.1` (`prisma`, `@prisma/client`, `@prisma/adapter-pg`); `apps/api/prisma.config.ts`, `apps/api/src/database.ts`, `apps/api/prisma/schema.prisma` |
+| Package manager | `pnpm@11.5.1` (`pnpm-workspace.yaml` with `apps/*`, committed `pnpm-lock.yaml`) |
+| Runtime & env | Node `v24.16.0` (`.node-version`: `24.16.0`, `engines.node`: `>=24.16.0 <25`); root `.env` (gitignored) loaded by `apps/api/src/environment.ts` and `apps/web/next.config.ts` |
+
+### What already exists
+
+- **Working rules:** Root `AGENTS.md` already defines all seven working rules
+  (plus UI completion, browser verification, Prisma migration workflow, and
+  Docker-free local operation) and was preserved unchanged. `apps/web/AGENTS.md`
+  holds the generated Next.js rules block.
+- **Database schema (unchanged in F009):** `InstitutionType` (`SCHOOL`,
+  `COLLEGE`), `User`, `Session` (with nullable `activeMembershipId`),
+  `Membership` (unique on `(userId, institutionId)`), `Institution` (unique
+  `code`), and `Campus` (unique `(institutionId, code)`).
+- **API routes (`apps/api/src`):** `GET /api/health` (`SELECT 1`),
+  `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`,
+  `GET /api/institutions/context`, and `POST /api/institutions/active`.
+- **Web screens (`apps/web/app`):** `/` (live health status and session-aware
+  `Sign in` / `My account` navigation), `/login` (email/password form with
+  redirect to `/account` when already signed in), and `/account` (protected
+  account details, active-institution selector, and sign out).
+
+### Connectivity and migration history
+
+**Verified:** `pnpm db:check` (run outside the execution sandbox to reach local
+PostgreSQL; the sandboxed attempt failed as expected) ran `SELECT 1 AS value`
+inside `SET TRANSACTION READ ONLY` via `apps/api/prisma/check.ts` and returned
+`connectivity: "verified"`, `readOnly: true`, and these migration rows:
+
+| Migration | Repository (`apps/api/prisma/migrations`) | Configured database |
+| --- | --- | --- |
+| `20261129160302_init` | Present (`postgresql` lock) | `applied: true`, `rolledBack: false` |
+| `20261205053151_auth_sessions` | Present | `applied: true`, `rolledBack: false` |
+| `20261205094627_institution_memberships` | Present | `applied: true`, `rolledBack: false` |
+
+### Migration and local start commands
+
+Run from the repository root (`school-management-system`):
+
+| Purpose | Command |
+| --- | --- |
+| Read-only connectivity & migration check | `pnpm db:check` |
+| Apply committed migrations (`prisma migrate deploy`) | `pnpm db:migrate` |
+| Author a migration (isolated dev DB only) | `pnpm --filter @school/api exec prisma migrate dev --name NAME` |
+| Generate Prisma client | `pnpm db:generate` |
+| Start both dev apps (`127.0.0.1:3000` & `3001`) | `pnpm dev` |
+| Start frontend / backend only (dev) | `pnpm --filter @school/web dev` / `pnpm --filter @school/api dev` |
+| Start built frontend / backend (after `pnpm build`) | `pnpm --filter @school/web start` / `pnpm --filter @school/api start` |
+| Typecheck / production build | `pnpm typecheck` / `pnpm build` |
+
+### Checks actually run in F009
+
+- Inspected `AGENTS.md`, `apps/web/AGENTS.md`, `package.json`,
+  `pnpm-workspace.yaml`, `.node-version`, `apps/api/package.json`,
+  `apps/web/package.json`, `apps/api/prisma.config.ts`,
+  `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/migration_lock.toml`,
+  `apps/api/prisma/check.ts`, `apps/api/src/main.ts`, `apps/api/src/database.ts`,
+  `apps/api/src/environment.ts`, `apps/api/src/auth/auth.controller.ts`,
+  `apps/api/src/institutions/institutions.controller.ts`,
+  `apps/web/next.config.ts`, `apps/web/app/layout.tsx`, `apps/web/app/page.tsx`,
+  `apps/web/app/login/page.tsx`, `apps/web/app/account/page.tsx`, and `README.md`.
+- `node --version` (`v24.16.0`), `pnpm --version` (`11.5.1`),
+  `git check-ignore .env` (`.env`), `git status --short`: **passed**.
+- `pnpm db:check` outside sandbox: **passed** (read-only `SELECT 1` and all 3
+  migrations applied, none rolled back).
+- `git diff --check`: **passed** after updating `docs/STATUS.md`.
+- No schema edit, migration, seed, reset, dependency change, Docker command,
+  typecheck, build, or live dev-server/browser run was performed in F009
+  (historical F005–F008 checks remain recorded below).
+
+### Explicit unknowns and next action
+
+- No unresolved blocker; `pnpm db:check` requires outside-sandbox access to
+  reach local PostgreSQL.
+- PostgreSQL server version, hosting mechanism, and service owner were not
+  queried.
+- Existing record counts/contents and full schema-drift checks were not queried.
+- No separate isolated test database is configured yet for future
+  `prisma migrate dev` or destructive verification runs.
+- Live `pnpm dev` server availability, browser UI checks, `pnpm typecheck`,
+  `pnpm build`, `pnpm test:auth`, and `pnpm test:memberships` were not rerun in
+  F009.
+- Next: **F010 — membership management UI, roles, and permissions**; this
+  verification task used F009.
+
+## F008: redirect signed-in users away from login
+
+Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
+The login page previously rendered its form without checking the existing session.
+It now reuses the server-side `currentAccount()` check and redirects valid
+signed-in users from `/login` to `/account`, including URLs with login message
+query parameters. The home page hides Sign in after validating the session and
+keeps My account available. Anonymous, expired, or revoked sessions still get the
+login form. If session validation is unavailable, login shows a retry message
+rather than treating an unverifiable session as signed out.
+
+### Checks actually run
+
+- `pnpm --filter @school/web typecheck` and
+  `pnpm --filter @school/api typecheck`: **passed**.
+- Extended `pnpm test:auth`: **passed**, covering signed-in login redirects,
+  home navigation, signed-out form restoration, and expired/forged tokens in
+  addition to the existing login/refresh/logout checks. Only its unique synthetic
+  user and sessions were created and removed; existing accounts were untouched.
+- Browser verification in the user's existing signed-in Chrome session:
+  opening `http://localhost:3000/login` landed on `/account`; Home displayed
+  My account without a Sign in link; My account returned to the protected page.
+  The user's session was kept signed in, and the tab was returned to `/account`.
+- `git diff --check`: **passed**. No production build or migration was needed
+  for this focused navigation fix. Existing dev servers were reused; no additional
+  servers, Docker commands, or database-service changes were introduced.
+
+### How to verify and next action
+
+Sign in at <http://localhost:3000/login>, go Home, and confirm only My account
+appears in account navigation. Open `/login` directly while signed in: expect
+`/account`, not the form. Sign out to see the form and Sign in link again.
+No blocker. Next: **F010 — membership management UI, roles, and permissions**;
+the requested sign-in fix used F008 and the foundation re-verification used F009.
+
+## F007: require UI completion and browser verification
+
+Status: **complete**. Updated 2026-12-05 (Asia/Calcutta).
+Recorded the user's standing requirement in AGENTS.md: each user/admin feature
+must provide a reachable UI to perform and verify the workflow, including needed
+management/setup actions. CLI/API-only implementations are insufficient unless
+the user explicitly requests a non-UI task. Feature handoffs must include the
+screen URL/navigation, actions, and expected results. Browser verification and
+appropriate user-facing states are now explicit completion requirements.
+
+Checks: reviewed the instruction changes and ran `git diff --check` successfully.
+This request changed documentation only; no application or database checks were
+rerun and no new screen was implemented. No blocker.
+
+Known existing UI gap: institution selection is available on `/account`, but
+membership assignment still requires the local CLI. The next feature task must
+include a protected membership-management UI with the appropriate authorization,
+not just more backend commands.
+Exact next action: **F008 — membership management UI, roles, and permissions**.
+
+## F006: resolve local development port conflict
+
+Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
+The prior F005 verification servers were still running on 127.0.0.1:3000 and
+3001. They were healthy, but another `pnpm dev` launch failed with EADDRINUSE.
+Two additional API watchers from failed launches also remained.
+
+### Resolution and checks actually run
+
+- Inspected port listeners and redacted process metadata to identify this
+  repository's Next.js/API process trees; no unrelated processes were stopped.
+- Stopped the old project servers and orphan API watchers. A fresh `pnpm dev`
+  then started both apps successfully on the configured ports.
+- Read-only HTTP assertions passed: web `/` and `/login` returned 200, the home
+  page showed All systems operational, and `/api/health` returned 200 with
+  `status=ok` and `database=available`.
+- Stopped the verification instance with Ctrl+C. Confirmed **both ports 3000 and
+  3001 are free** and **zero project dev watchers remain** for the user's terminal.
+- `git diff --check` passed. No application-code changes or dependency changes
+  were needed, so typecheck/build were not rerun. PostgreSQL, `.env`, existing
+  records, and the user's staged changes were preserved. No Docker commands ran.
+
+### Handoff
+
+Run `pnpm dev` once from the repository root and keep that terminal open. Open
+<http://localhost:3000>. Use Ctrl+C in that terminal before starting another
+instance. Do not add a trailing backslash to the PowerShell command.
+Unlike earlier verification sessions, no app server is being left running by
+this task. No blocker remains. Next: **F007 — membership roles and record
+permissions**; F006 was used for this requested startup repair.
+
+## F005: institution memberships and active selection
 
 Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
 Scope: keep account identity separate from membership, connect an account-page
@@ -430,11 +616,13 @@ mismatch is superseded by today's successful probe; no environment repair was ma
 - An isolated test database and credentials have not been identified or created.
   Do not use the configured database for future mutating tests.
 
-## Exact next action — F006: membership roles and record permissions
+## Exact next action — F010: membership management UI, roles, and permissions
 
-On the next request, define the required membership roles and their allowed
-actions, then implement server-enforced role/record permissions using F004
-sessions and F005 memberships. Recheck live membership and scope each future
+On the next request, define the required membership roles, bootstrap access, and
+allowed actions, then implement a reachable, protected membership-management
+screen connected to server-enforced permissions using F004 sessions and F005
+memberships. Verify the workflow in the browser and document its navigation and
+expected results. Recheck live membership and scope each future
 institution-owned query by the authorized active institution; a saved selection
 alone is not authorization. Use isolated fixtures for role and cross-institution
 denial tests, follow the existing migration workflow, and run typecheck/build at
