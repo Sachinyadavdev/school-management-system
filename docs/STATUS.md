@@ -1,6 +1,108 @@
 # Foundation status
 
-## Current task — F011: verify local startup flow and database-health display
+## Current task — F012: Institution and Campus records, uniqueness, and modern UI
+
+Status: **complete** (with explicit Chrome DevTools blocker reported below).
+Verified 2026-12-05 (Asia/Calcutta).
+Scope: verify Institution (`SCHOOL` / `COLLEGE`) and Campus records,
+per-institution campus-code uniqueness (`MAIN` in both a school and a college),
+and repeatable demo seeding; implement the missing reachable, modern UI and
+server-enforced backend endpoints for viewing institutions/campuses and creating
+campuses scoped to the user's authorized memberships.
+
+### What works and what changed
+
+- **Database schema & demo seed (reused without schema changes):**
+  `apps/api/prisma/schema.prisma` preserves `InstitutionType` (`SCHOOL`,
+  `COLLEGE`), `Institution` (`code` unique), and `Campus`
+  (`@@unique([institutionId, code])`). `apps/api/prisma/seed-demo.ts` and
+  `apps/api/prisma/seed.ts` remain non-destructive (`update: {}`) so rerunning
+  preserves existing IDs, names, and timestamps while ensuring `DEMO-SCHOOL`
+  and `DEMO-COLLEGE` each have a `MAIN` campus.
+- **API (`apps/api/src/institutions/`):**
+  - Preserved `GET /api/institutions/context` and `POST /api/institutions/active`.
+  - Added `GET /api/institutions/directory` (no-store) returning only the
+    authenticated user's authorized institutions with their campuses (ordered by
+    `code`) and live `activeInstitutionId`.
+  - Added `POST /api/institutions/campuses` (no-store) validating UUID
+    `institutionId`, normalized uppercase campus `code` (`1–24` chars
+    `[A-Z0-9_-]`), and `name` (`2–80` chars), enforcing live `Membership` on
+    the server (`403` when unauthorized), and mapping Prisma `P2002` to `409`
+    (`Campus code ... already exists in this institution.`).
+- **Modern UI & navigation (`apps/web/app/`):**
+  - Refreshed `globals.css`, `page.tsx`, `login/page.tsx`, and `account/page.tsx`
+    with a modern responsive layout, sticky top navigation bar (`Home`,
+    `Institutions`, `My account` when signed in; `Home`, `Sign in`, `My
+    account` when signed out), summary stat cards, `School` / `College` / `Active`
+    / code pill badges, clean tables, and status alerts while preserving all
+    existing auth/membership contracts.
+  - Added protected `/institutions` screen (`apps/web/app/institutions/page.tsx`)
+    and `createCampus` server action (`apps/web/app/auth-actions.ts`, plus
+    strictly whitelisted `returnTo` support in `selectInstitution`). Shows
+    authorized institutions, their campuses, active-institution switching (`Set
+    active`), and the `#add-campus-form` workflow with clear success,
+    empty-membership, empty-campus, duplicate-code, validation,
+    permission-denied, and service-error states.
+- **Automated acceptance script:** added `pnpm test:institutions`
+  (`apps/api/prisma/verify-institutions.ts`) exercising real Next.js server-action
+  forms and API calls with isolated synthetic fixtures and exact-ID cleanup.
+
+### Checks actually run in F012
+
+- `pnpm typecheck` (`prisma generate`, `apps/api` and `apps/web` TypeScript):
+  **passed**.
+- `pnpm build` (`prisma generate`, `apps/api` build, `apps/web` Next.js 16.4.6
+  production build with dynamic `/`, `/account`, `/institutions`, `/login`):
+  **passed**.
+- `pnpm db:test:seed`: **passed** (isolated rollback-only verification confirming
+  `SCHOOL` and `COLLEGE` each receive `MAIN`, duplicate `MAIN` within one
+  institution is rejected by `P2002`, and repeated runs preserve IDs,
+  timestamps, relationships, and customized names).
+- `pnpm test:institutions` against running `pnpm dev`: **passed** (creating
+  `MAIN` in both synthetic `SCHOOL` and `COLLEGE` via `/institutions`,
+  rejecting duplicate `MAIN` in the same institution with `409` /
+  `?campus=duplicate`, enforcing `403` / `?campus=forbidden` on unauthorized
+  institutions, zero-membership empty state, validation, CSRF, and logout
+  invalidation; exact-ID cleanup left zero synthetic records).
+- `pnpm test:memberships` against running `pnpm dev`: **passed**.
+- `pnpm test:auth` against running `pnpm dev`: **passed**.
+- **Browser verification blocker:** Chrome DevTools could not connect
+  (`DevToolsActivePort` missing at `C:\Users\YC COMPUTER\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`;
+  remote debugging disabled at `chrome://inspect/#remote-debugging`), so live
+  Chrome visual inspection could not be automated in F012.
+- Stopped verification `pnpm dev` servers and confirmed ports `3000`/`3001`,
+  project `node.exe` processes, and `apps/web/.next/dev/lock` are clear.
+- `git diff --check`: **passed** after updating `docs/STATUS.md`.
+
+### How to verify and next action
+
+1. Start both apps from the repository root:
+   ```powershell
+   pnpm dev
+   ```
+   (If your database does not yet have demo records, run `pnpm db:seed` once
+   or create/link memberships with `pnpm db:membership:add` as documented in
+   `README.md`.)
+2. Open <http://localhost:3000> and sign in at `/login`.
+3. Click **Institutions** in the top navigation bar (or **View institutions &
+   campuses** on `/account`) to open <http://localhost:3000/institutions>.
+4. Expected result:
+   - Authorized **School** and **College** institutions appear with type
+     badges, campus tables, and **Set active** controls.
+   - Using **Add campus to an authorized institution**, adding `MAIN` to a
+     school and `MAIN` to a college succeeds for each, while adding another
+     `MAIN` to the same institution displays `Campus code already exists in this
+     institution.`.
+5. Run `pnpm db:test:seed` (any time) or `pnpm test:institutions` (while `pnpm
+   dev` is running) for automated isolated verification.
+
+Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
+automated Chrome rendering inspection; full SSR HTML, form actions, API, and
+build checks passed.
+Next: **F013 — membership management UI, roles, and permissions**; this
+Institution & Campus UI/verification task used F012.
+
+## F011: verify local startup flow and database-health display
 
 Status: **complete** (with explicit browser-tool blocker reported below).
 Verified 2026-12-05 (Asia/Calcutta).
@@ -59,8 +161,8 @@ page (`/` in `apps/web/app/page.tsx`), and documented startup commands in
 Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
 automated Chrome verification; live HTTP/SSR HTML verification of the running
 app passed. No app-code, schema, or database changes were made.
-Next: **F012 — membership management UI, roles, and permissions**; this startup
-re-verification used F011.
+Next: **F013 — membership management UI, roles, and permissions**; startup
+re-verification used F011 and Institution & Campus UI/verification used F012.
 
 ## F010: diagnose and resolve `@school/web` dev startup failure
 
@@ -217,9 +319,9 @@ Run from the repository root (`school-management-system`):
 - Live `pnpm dev` server availability, browser UI checks, `pnpm typecheck`,
   `pnpm build`, `pnpm test:auth`, and `pnpm test:memberships` were not rerun in
   F009.
-- Next: **F012 — membership management UI, roles, and permissions**;
-  foundation re-verification used F009, startup repair used F010, and startup
-  re-verification used F011.
+- Next: **F013 — membership management UI, roles, and permissions**;
+  foundation re-verification used F009, startup repair used F010, startup
+  re-verification used F011, and Institution & Campus UI/verification used F012.
 
 ## F008: redirect signed-in users away from login
 
@@ -737,7 +839,7 @@ mismatch is superseded by today's successful probe; no environment repair was ma
 - An isolated test database and credentials have not been identified or created.
   Do not use the configured database for future mutating tests.
 
-## Exact next action — F012: membership management UI, roles, and permissions
+## Exact next action — F013: membership management UI, roles, and permissions
 
 On the next request, define the required membership roles, bootstrap access, and
 allowed actions, then implement a reachable, protected membership-management
