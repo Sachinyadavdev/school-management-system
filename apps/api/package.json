@@ -10,6 +10,8 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:test:seed": "tsx prisma/verify-seed.ts",
+    "db:demo:user": "tsx prisma/demo-user.ts",
+    "test:auth": "tsx prisma/verify-auth.ts",
     "db:verify": "tsx prisma/verify.ts"
   },
   "dependencies": {

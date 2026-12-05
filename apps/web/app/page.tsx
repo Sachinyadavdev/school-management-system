@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 export const dynamic = 'force-dynamic';
 
 async function healthStatus() {
@@ -22,6 +24,7 @@ async function healthStatus() {
 export default async function Home() {
   const health = await healthStatus();
   return <main>
+    <nav aria-label="Account"><Link href="/login">Sign in</Link><Link href="/account">My account</Link></nav>
     <p className="eyebrow">PROJECT FOUNDATION</p>
     <h1>School and College Management System</h1>
     <p className="intro">One foundation for schools, colleges, and their campuses.</p>
@@ -31,6 +34,6 @@ export default async function Home() {
       <p>{health.detail}</p>
       <p className="muted">Checked on this request. Refresh to check again.</p>
     </section>
-    <footer>Next: login and institution membership.</footer>
+    <footer>Next: institution membership.</footer>
   </main>;
 }

@@ -83,12 +83,70 @@ and always rolls back its transaction. It also checks that customized names
 survive reseeding. No existing records are modified or printed. The configured
 database must already have the committed migration applied.
 
+## Login and protected account
+
+Apply the committed additive auth migration and regenerate the client before
+starting the apps (stop an older dev instance first):
+
+```powershell
+pnpm db:migrate
+pnpm db:generate
+pnpm dev
+```
+
+Open <http://localhost:3000/login>. The home page also links to Sign in and
+My account. `/account` verifies the session on the server; an anonymous, expired,
+or revoked session redirects to login. Signing out revokes the database session
+and clears its cookie. An API outage prevents account access and shows a retry
+message; failed sign-out offers retry instead of falsely claiming revocation.
+
+To create your own local demo user, open another PowerShell terminal in the
+repository root. Choose private credentials; there is no hardcoded password:
+
+```powershell
+$env:DEMO_USER_EMAIL = Read-Host 'Demo email'
+$demoPassword = Read-Host 'Demo password (12–128 characters)' -AsSecureString
+$env:DEMO_USER_PASSWORD = [System.Net.NetworkCredential]::new('', $demoPassword).Password
+try { pnpm db:demo:user } finally {
+  Remove-Item Env:\DEMO_USER_PASSWORD
+  Remove-Item Env:\DEMO_USER_EMAIL
+  $demoPassword.Dispose()
+}
+```
+
+This command creates a Demo User with the supplied email. It refuses an existing
+email rather than overwriting a user or password. Do not commit or log credentials.
+Use those credentials to sign in, refresh `/account`, sign out, then revisit
+`/account` and confirm it redirects to login.
+
+For automated verification with no permanent demo account, keep both apps running
+and run `pnpm test:auth`. It creates a randomly named synthetic user, submits the
+actual Next.js forms over HTTP, verifies refresh/logout/access denial, and removes
+only that run's user and sessions in cleanup. Passwords and tokens stay in memory
+and are not printed. Run against the local development database only.
+
+Passwords use Node's asynchronous scrypt with a random 16-byte salt and
+N=32768, r=8, p=3, one of the configurations in the
+[OWASP password-storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+Comparison uses [`timingSafeEqual`](https://nodejs.org/api/crypto.html#cryptotimingsafeequala-b).
+Opaque random session tokens expire after eight hours; only their SHA-256 hashes
+are stored in PostgreSQL. The browser cookie is HttpOnly, SameSite=Lax, host-only,
+and Secure in production (production requires HTTPS). Next.js server actions
+check the request origin, and the API returns only the session owner's public
+account fields. No institution data is exposed by this account feature.
+
+Login is rate-limited in the local API process (10 attempts per email and 100 per
+source IP per five minutes). Membership, registration, password recovery, and
+distributed rate limiting are not part of this task.
+
 ## Commands
 
 | Purpose | Command |
 | --- | --- |
 | Read-only connection check | `pnpm db:check` |
 | Isolated, rollback-only seed verification | `pnpm db:test:seed` |
+| Create a private local demo user without overwriting an account | `pnpm db:demo:user` |
+| Login/refresh/logout acceptance checks with synthetic-user cleanup | `pnpm test:auth` |
 | Both development apps | `pnpm dev` |
 | Web only | `pnpm --filter @school/web dev` |
 | API only | `pnpm --filter @school/api dev` |

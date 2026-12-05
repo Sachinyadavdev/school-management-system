@@ -11,3 +11,9 @@ h2 { font-size: 1.125rem; margin-top: 0; }
 .healthy { color: #126640; }
 .unavailable { color: #973b20; }
 .muted, footer { color: #52627a; font-size: .875rem; line-height: 1.6; }
+nav { display: flex; gap: 24px; margin-bottom: 32px; }
+a { color: #234b99; }
+.auth-form { display: grid; gap: 12px; max-width: 420px; }
+input { padding: 12px; border: 1px solid #7d8fa8; border-radius: 6px; font: inherit; }
+button { padding: 12px 20px; border: 0; border-radius: 6px; background: #234b99; color: white; font: inherit; font-weight: 700; cursor: pointer; margin-top: 8px; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #568aff; outline-offset: 3px; }

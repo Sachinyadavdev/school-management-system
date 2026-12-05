@@ -8,6 +8,8 @@
     "db:migrate": "pnpm --filter @school/api db:migrate",
     "db:seed": "pnpm --filter @school/api db:seed",
     "db:test:seed": "pnpm --filter @school/api db:test:seed",
+    "db:demo:user": "pnpm --filter @school/api db:demo:user",
+    "test:auth": "pnpm --filter @school/api test:auth",
     "db:verify": "pnpm --filter @school/api db:verify",
     "dev": "pnpm --parallel --filter @school/web --filter @school/api dev",
     "typecheck": "pnpm db:generate && pnpm -r typecheck",

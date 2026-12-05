@@ -1,6 +1,93 @@
 # Foundation status
 
-## Current task — F003: institutions, campuses, and repeatable demo seed
+## Current task — F004: login, logout, and protected account page
+
+Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
+Scope: this request covers authentication and the current user's account only;
+institution membership is deferred to F005.
+
+### What works
+
+- No existing authentication provider or implementation was present. Added
+  credential login within the existing Next.js/NestJS/Prisma stack, without
+  adding dependencies or changing pnpm/lockfile versions.
+- `/login` renders a labeled email/password form; `/account` checks the session
+  on every request and shows only its owner's name/email. Home links to both.
+  Signed-out/expired/revoked sessions redirect to `/login`.
+- Next.js server actions connect the screens to `POST /api/auth/login`,
+  `GET /api/auth/me`, and `POST /api/auth/logout`. The API derives account
+  identity exclusively from the session; caller-supplied IDs cannot select
+  another account. No institution or campus data is exposed here.
+- Passwords are salted asynchronous scrypt hashes (N=32768, r=8, p=3), compared
+  with timingSafeEqual. Unknown users run a dummy password check. Login errors
+  are generic; database errors, hashes, passwords, and tokens are not logged.
+- Random 256-bit session tokens are stored as SHA-256 hashes in PostgreSQL,
+  with eight-hour expiry. Browser cookies are HttpOnly, SameSite=Lax, host-only,
+  path `/`, and Secure in production. No localStorage or client-supplied user ID
+  is trusted. Account/API responses are uncached.
+- Logout deletes the current database session before clearing the cookie. If
+  revocation is unavailable, it shows a retry message rather than claiming
+  success. Account lookup fails closed during an API outage.
+- Mutations use POST server actions with same-origin checks. The local API
+  throttles sign-in attempts per email/source IP. The account screen requires
+  authentication, not institution membership; membership remains F005.
+
+### Migration and data preservation
+
+Generated `20261205053151_auth_sessions` with Prisma migrate dev on a unique
+temporary database, then removed only that temporary database. Reviewed SQL adds
+User/Session tables, indexes, and a session-to-user foreign key. Applied it with
+the existing `pnpm db:migrate` workflow and regenerated the client. No existing
+Institution/Campus records, migrations, `.env`, or database services were changed.
+
+The new `pnpm db:demo:user` command creates a user from privately supplied
+DEMO_USER_EMAIL / DEMO_USER_PASSWORD environment variables. It refuses an existing
+email; no default password or permanent demo user was installed by this task.
+README includes a PowerShell secure-password prompt and manual testing steps.
+
+### Checks actually run in F004
+
+- Temporary-database `prisma migrate dev --name auth_sessions` and existing
+  `pnpm db:migrate`: **passed**, migration applied; temporary database cleaned up.
+- `pnpm typecheck` initially caught a test-only TypeScript header-union error;
+  corrected it, then both `pnpm --filter @school/api typecheck` and
+  `pnpm --filter @school/web typecheck` **passed**.
+- `pnpm build`: **passed** for both apps. `/login` and `/account` are dynamic.
+- Initial `pnpm test:auth` reached a running API with the pre-migration Prisma
+  client and received a sanitized unavailable response. Restarting only the
+  project dev servers after regeneration resolved it; `pnpm dev` **passed**.
+- `pnpm test:auth`: **passed** using a unique synthetic demo user with a random
+  password. Submitted the actual Next.js login/logout forms through HTTP and
+  confirmed sign-in, account rendering, a second request (page refresh), sign-out,
+  and redirect to login afterward. Also confirmed wrong-password denial, cookie
+  flags, hashed session storage, identity scoping, cross-origin logout rejection,
+  old-token replay denial, expired/forged session denial, and login throttling.
+  Only this run's synthetic user and sessions were removed afterward. No secrets
+  or pre-existing records were printed or overwritten.
+- Browser inspection confirmed the login page exposes labeled Email/Password
+  fields and a Sign in button. The credential flow itself was exercised through
+  the real server-action HTTP forms, not manual browser credential entry.
+- `git diff --check`: **passed** (line-ending notices only).
+
+### How to test and remaining scope
+
+With the existing configured PostgreSQL service available, use `pnpm db:migrate`,
+`pnpm db:generate`, then `pnpm dev` (restart any older app instance after client
+generation). Open <http://localhost:3000/login>. To test automatically in a second
+terminal, run `pnpm test:auth`; it persists no demo account. To sign in manually,
+create your own demo user using the private credential prompts in README.
+Both dev apps are left running on 3000/3001. No Docker commands were used.
+
+No unresolved blocker. Production HTTPS, multi-instance rate limiting, expired
+session housekeeping, registration, password recovery, and institution membership
+were not implemented or deployment-tested. The temporary database was used only
+for authoring; auth verification used isolated synthetic records with exact-ID
+cleanup in the configured local database.
+Exact next action: **F005 — institution membership and server-side institution
+authorization**, scoped at the end of this status. Do not add student records,
+attendance, fees, Redis, or file storage in this task.
+
+## F003: institutions, campuses, and repeatable demo seed
 
 Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
 Acceptance met: a demo SCHOOL and COLLEGE can each have a campus code `MAIN`;
@@ -260,13 +347,14 @@ mismatch is superseded by today's successful probe; no environment repair was ma
 - An isolated test database and credentials have not been identified or created.
   Do not use the configured database for future mutating tests.
 
-## Exact next action — F004: login and institution membership
+## Exact next action — F005: institution membership and authorization
 
-On the next request, inspect only authentication/membership-relevant code and
-confirm the login/bootstrap requirements and an isolated verification database.
-Then implement login and institution membership using the existing stack and
-Prisma migration workflow, connect the screen/API/database, and enforce institution
-scope and record permissions on the server. Use isolated synthetic identities for
-verification. Run focused checks per slice, update this status after each slice,
-and run typecheck/build plus scoped authorization checks at the F004 milestone gate.
-Do not begin student records, attendance, fees, Redis, or file storage in F004.
+On the next request, inspect the existing session authentication and institution
+models, confirm membership/bootstrap rules, and implement institution membership
+with server-side institution scope and record permissions. Reuse F004 login;
+do not replace it. Connect the relevant screen/API/database and use isolated
+synthetic identities for cross-institution authorization checks. Follow the
+existing Prisma migration workflow on an isolated development database. Update
+this status per working slice, then run typecheck/build and authorization checks
+at the F005 milestone gate. Student records, attendance, fees, Redis, and file
+storage remain deferred.
