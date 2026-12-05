@@ -70,14 +70,25 @@ Use `pnpm db:migrate` to apply checked-in migrations when a task calls for it.
 For future schema work, point an isolated development environment at its own
 PostgreSQL database and run
 `pnpm --filter @school/api exec prisma migrate dev --name descriptive_name`.
-Do not reset the existing database or overwrite records. The existing seed uses
-upserts, so run it only on an isolated test database, never as a connection check.
+Do not reset the existing database or overwrite records. `pnpm db:seed` creates
+missing `DEMO-SCHOOL` / `DEMO-COLLEGE` institutions and a `MAIN` campus code for
+each (display name: Main Campus). Existing records, including edited names and
+timestamps, are left unchanged. Use the seed only on an isolated development/test
+database, never as a connection check.
+
+To verify repeatability without persisting demo records, run `pnpm db:test:seed`.
+It calls the same seed logic with unique synthetic institution codes, checks both
+institution types and campus-code uniqueness, compares records across reruns,
+and always rolls back its transaction. It also checks that customized names
+survive reseeding. No existing records are modified or printed. The configured
+database must already have the committed migration applied.
 
 ## Commands
 
 | Purpose | Command |
 | --- | --- |
 | Read-only connection check | `pnpm db:check` |
+| Isolated, rollback-only seed verification | `pnpm db:test:seed` |
 | Both development apps | `pnpm dev` |
 | Web only | `pnpm --filter @school/web dev` |
 | API only | `pnpm --filter @school/api dev` |

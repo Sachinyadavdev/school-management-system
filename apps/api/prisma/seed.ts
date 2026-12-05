@@ -1,22 +1,13 @@
 import { createDatabase } from '../src/database';
+import { seedDemo } from './seed-demo';
 
-const database = createDatabase();
 async function seed() {
-  await database.$transaction(async (tx) => {
-    for (const type of ['SCHOOL', 'COLLEGE'] as const) {
-      const institution = await tx.institution.upsert({
-        where: { code: `DEMO-${type}` },
-        update: { name: `Demo ${type === 'SCHOOL' ? 'School' : 'College'}`, type },
-        create: { code: `DEMO-${type}`, name: `Demo ${type === 'SCHOOL' ? 'School' : 'College'}`, type },
-      });
-      await tx.campus.upsert({
-        where: { institutionId_code: { institutionId: institution.id, code: 'MAIN' } },
-        update: { name: 'Main Campus' },
-        create: { institutionId: institution.id, code: 'MAIN', name: 'Main Campus' },
-      });
-    }
-  });
-  console.log('Seeded demo school and college with MAIN campuses.');
+  const database = createDatabase();
+  try {
+    await database.$transaction((tx) => seedDemo(tx));
+    console.log('Ensured demo school and college with MAIN campuses; existing records preserved.');
+  } finally {
+    await database.$disconnect();
+  }
 }
-seed().catch(() => { console.error('Seed failed. Check the local database configuration.'); process.exitCode = 1; })
-  .finally(() => database.$disconnect());
+seed().catch(() => { console.error('Seed failed. Check the local database configuration.'); process.exitCode = 1; });

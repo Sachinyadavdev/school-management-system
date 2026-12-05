@@ -1,6 +1,72 @@
 # Foundation status
 
-## Current task — F002: verify local startup and database health
+## Current task — F003: institutions, campuses, and repeatable demo seed
+
+Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
+Acceptance met: a demo SCHOOL and COLLEGE can each have a campus code `MAIN`;
+repeating the seed preserves the same records. This request assigns F003 to
+records/seeding; login and institution membership moves to **F004**.
+
+### What exists and what changed
+
+- Reused the existing Prisma Institution/Campus models and initial migration
+  `20261129160302_init`. Institution types are SCHOOL/COLLEGE. The database has
+  a unique institution code and a composite unique campus key
+  `(institutionId, code)`, plus the institution foreign key. No schema change or
+  new migration was needed.
+- Extracted the existing seed logic into `apps/api/prisma/seed-demo.ts` and
+  changed both upsert updates to `{}`. `apps/api/prisma/seed.ts` still runs via
+  the existing `pnpm db:seed` / `prisma db seed` workflow and transaction.
+  It creates missing DEMO-SCHOOL/DEMO-COLLEGE records and their MAIN campus codes
+  (display name: Main Campus), but does not overwrite existing fields or bump
+  timestamps on reruns. It intentionally does not repair edited existing values.
+- Added `pnpm db:test:seed`, which calls the **same seed implementation** with
+  random, isolated synthetic institution codes inside a transaction that always
+  rolls back. It refuses an already-used fixture namespace, never targets the
+  real DEMO codes, and prints only verification summaries, not records or errors.
+- Documented the seed behavior and verification command in README. Existing
+  database connection, `.env`, package versions, lockfile, running apps, schema,
+  and migrations were preserved. No Docker operation or service restart ran.
+
+### Checks actually run in F003
+
+1. `pnpm db:test:seed` — **passed** against PostgreSQL with outside-sandbox
+   access. Confirmed:
+   - Exactly one synthetic SCHOOL and one synthetic COLLEGE, each with exactly
+     one MAIN campus and the correct institution foreign key.
+   - Both institutions can use MAIN, with distinct campus IDs.
+   - A second MAIN within the same institution is rejected by PostgreSQL's
+     unique constraint (Prisma P2002), verified inside a rolled-back savepoint.
+   - A second seed leaves the complete record snapshots identical: IDs, codes,
+     names, types, timestamps, counts, and relationships.
+   - After editing only synthetic institution/campus names, another seed also
+     preserves those complete snapshots.
+   - All synthetic fixture writes were rolled back and no fixture institutions
+     remained afterward. No existing records were overwritten.
+2. `pnpm --filter @school/api typecheck` — **passed**, including the seed and
+   verification scripts.
+3. `git diff --check` — **passed** (line-ending notices only).
+
+The mutating CLI `pnpm db:seed` was **not** run against the existing database.
+Its shared implementation was exercised repeatedly on isolated fixtures instead.
+No migration, reset, full build, or browser check was needed for this data-only
+slice. The broader startup checks remain the historical F002 results below.
+
+### How to test and next action
+
+From the repository root, run `pnpm db:test:seed` with the existing PostgreSQL
+service available. This requires the applied schema and permission to insert
+synthetic records, but persists none. For read-only connectivity alone, use
+`pnpm db:check`. Local app startup remains `pnpm dev` on ports 3000/3001.
+
+No blocker. Real demo-record contents were not inspected or changed; the checks
+prove behavior using synthetic records. A separate test database is still not
+configured; the rollback-only fixture test does not establish one for later work.
+Next: **F004 — login and institution membership**, scoped below.
+
+## Previous task history
+
+## F002 — verify local startup and database health
 
 Status: **complete**. Verified 2026-12-05 (Asia/Calcutta).
 Acceptance met: the running web application reports a successful PostgreSQL check.
@@ -73,8 +139,6 @@ ports. No database startup, migration, seed, or install command was needed.
   before restart; no new outage was induced.
 - Next action: **F003 — login and institution membership**, scoped below.
 
-## Previous task history
-
 ## F001 — Inspect the existing foundation and verify connectivity
 
 Status: **complete**. Updated 2026-12-05 (Asia/Calcutta).
@@ -114,7 +178,7 @@ The database connection was preserved without printing its URL or credentials.
   on an isolated test database. The old `db:verify` prints demo rows/raw errors;
   it was not used for this inspection. Prefer the new safe `db:check` for connectivity.
 - No login, membership model, authenticated screen, or record authorization exists
-  in the inspected application entry points and schema. These now belong to F003.
+  in the inspected application entry points and schema. These now belong to F004.
 - Root `AGENTS.md` now records the seven working rules and Docker-free operation.
   Existing `apps/web/AGENTS.md` remains unchanged.
 - Removed legacy `compose.yaml` and Docker-backed `db:up`/`db:down` scripts;
@@ -196,7 +260,7 @@ mismatch is superseded by today's successful probe; no environment repair was ma
 - An isolated test database and credentials have not been identified or created.
   Do not use the configured database for future mutating tests.
 
-## Exact next action — F003: login and institution membership
+## Exact next action — F004: login and institution membership
 
 On the next request, inspect only authentication/membership-relevant code and
 confirm the login/bootstrap requirements and an isolated verification database.
@@ -204,5 +268,5 @@ Then implement login and institution membership using the existing stack and
 Prisma migration workflow, connect the screen/API/database, and enforce institution
 scope and record permissions on the server. Use isolated synthetic identities for
 verification. Run focused checks per slice, update this status after each slice,
-and run typecheck/build plus scoped authorization checks at the F003 milestone gate.
-Do not begin student records, attendance, fees, Redis, or file storage in F003.
+and run typecheck/build plus scoped authorization checks at the F004 milestone gate.
+Do not begin student records, attendance, fees, Redis, or file storage in F004.
