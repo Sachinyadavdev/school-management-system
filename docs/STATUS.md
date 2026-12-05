@@ -1,88 +1,133 @@
 # Foundation status
 
-Verified on 2026-11-29 (Asia/Calcutta). Foundation only; next task:
-**login and institution membership**.
+## F001 — Inspect the existing foundation and verify connectivity
 
-## Environment
+Status: **complete**. Updated 2026-12-05 (Asia/Calcutta).
+Acceptance met: current stack, existing features, migration workflow, read-only
+connectivity result, unknowns, and the exact next task are recorded here.
 
-- Repository was empty apart from `.git`; no existing applicable AGENTS.md or
-  project files were present. Next.js subsequently generated `apps/web/AGENTS.md`,
-  which is retained.
-- Node 24.16.0, pnpm 11.5.1, Docker 29.9.3, Compose v5.7.0.
-- Next.js 16.4.6, NestJS 12.6.3, Prisma 7.10.1, TypeScript 5.9.3.
-- PostgreSQL 17; persistent volume `school-college-management_postgres_data`.
-- This machine denied binding localhost port 5432. Verification used
-  `POSTGRES_PORT=55432` and the same port in `DATABASE_URL`. The tracked example
-  defaults to 5432. The user subsequently edited `.env` (see below).
-  No other database or service was stopped.
+### Existing stack and entry points
 
-## Successful commands and checks
+| Component | Actual configuration |
+| --- | --- |
+| Frontend | Next.js 16.4.6 App Router, React 19.2.0, TypeScript 5.9.3; `apps/web/app/layout.tsx` and `apps/web/app/page.tsx` |
+| Backend | NestJS 12.6.3 with Express, TypeScript 5.9.3; `apps/api/src/main.ts` |
+| Database tooling | PostgreSQL via Prisma Client/CLI 7.10.1 and `@prisma/adapter-pg` 7.10.1; `apps/api/src/database.ts` |
+| Package manager | pnpm 11.5.1, workspace `apps/*`, committed `pnpm-lock.yaml`; exact dependency versions preserved |
+| Node | Installed 24.16.0; `.node-version` pins 24.16.0; manifest accepts >=24.16.0 <25 |
+| Environment | Existing root `.env`, ignored by Git and unchanged in F001; no credentials reproduced here |
+| ORM configuration | `apps/api/prisma.config.ts` loads `src/environment.ts`; all API/Prisma scripts resolve the root `.env` from the API package directory |
+| Frontend configuration | `apps/web/next.config.ts` loads the root `.env`; server-side `API_URL` defaults to localhost port 3001 |
 
-1. `node --version`, `pnpm --version`, `docker --version`,
-   `docker compose version`, and `docker info` checked tool availability.
-2. `docker desktop start` started the initially stopped Linux engine.
-3. `Copy-Item .env.example .env` created the local configuration, followed by
-   the port override described above. `git check-ignore .env` confirmed exclusion.
-4. `pnpm install` generated `pnpm-lock.yaml`;
-   `pnpm install --frozen-lockfile` subsequently passed.
-5. `pnpm db:up` started PostgreSQL and waited for its pg_isready health check.
-6. `pnpm db:generate` generated the client.
-7. `pnpm --filter @school/api exec prisma migrate dev --name init` generated and
-   applied the real migration `20261129160302_init`. The SQL and migration lock
-   file are retained under `apps/api/prisma/migrations`.
-8. `pnpm db:migrate` passed with no pending migrations.
-9. `pnpm db:seed` ran twice, followed by `pnpm db:verify`. Database queries
-   confirmed exactly two demo institutions and two MAIN campuses, including
-   matching institution foreign keys and SCHOOL/COLLEGE types.
-10. `pnpm typecheck` and `pnpm build` passed for both apps. Next.js reported the
-    home route as dynamic/server-rendered on demand.
-11. `pnpm dev` started both apps on 3000/3001. HTTP assertions confirmed the
-    page title, live healthy message, and API HTTP 200 with
-    `{"status":"ok","database":"available"}`.
-12. `docker compose stop db` stopped only the project database. HTTP assertions
-    confirmed API **503**, exactly
-    `{"status":"unavailable","database":"unavailable"}`, and the page's
-    **Database unavailable** message. No credentials or raw errors were returned.
-13. `pnpm db:up` restored the database. Without restarting either app, HTTP
-    assertions confirmed API **200** and the page's healthy state.
-    `pnpm db:verify` passed again with unchanged institution/campus IDs and
-    timestamps, confirming persistence without reseeding.
-14. After stopping development servers, `pnpm --filter @school/web start`
-    served the production page. With the API stopped, an HTTP assertion confirmed
-    **API unreachable**. `pnpm --filter @school/api start` then started the
-    compiled API successfully. HTTP assertions confirmed both production apps
-    returned the healthy state.
+Installed package versions were checked directly from local package metadata,
+not inferred only from the manifests. Shell environment variables take precedence
+over `.env`. `DATABASE_URL` controls the actual API and Prisma connection; old
+`POSTGRES_*` variables do not provision or configure PostgreSQL in this project.
+The database connection was preserved without printing its URL or credentials.
 
-Persisted record IDs after two seeds and database restart:
+### What already exists
 
-| Institution | Institution ID | MAIN campus ID |
+- A dynamic home page titled “School and College Management System” fetches the
+  health endpoint on each request with caching disabled. It distinguishes healthy,
+  database unavailable, API unreachable, and unexpected response states.
+- `GET /api/health` executes `SELECT 1` through Prisma and returns 200 or a
+  sanitized 503. This endpoint exists in source; it was not started in F001.
+- Institution and Campus models have UUID IDs, timestamps, a unique institution
+  code, and a campus code unique within its institution. Types are SCHOOL/COLLEGE.
+- Existing demo seed and verification scripts remain. The seed performs upserts
+  and can update existing demo records; it was **not run** and must only be used
+  on an isolated test database. The old `db:verify` prints demo rows/raw errors;
+  it was not used for this inspection. Prefer the new safe `db:check` for connectivity.
+- No login, membership model, authenticated screen, or record authorization exists
+  in the inspected application entry points and schema. These belong to F002.
+- Root `AGENTS.md` now records the seven working rules and Docker-free operation.
+  Existing `apps/web/AGENTS.md` remains unchanged.
+- Removed legacy `compose.yaml` and Docker-backed `db:up`/`db:down` scripts;
+  README now describes use of the existing PostgreSQL service. No Docker command
+  ran and no database service, stored record, schema, or migration was changed.
+
+### Connectivity and migration history
+
+**Verified:** `pnpm db:check` executed `SELECT 1 AS value` successfully through the
+existing Prisma factory and configuration, within a transaction set to READ ONLY.
+It returned 1 and read only migration metadata. No fixtures or record writes were
+needed. This is repeatable without seeding, starting containers, or applying migrations.
+
+| Migration | Repository | Configured database |
 | --- | --- | --- |
-| DEMO-SCHOOL | 4707a48e-ede5-41f5-99b5-528a8cdd1777 | df37ea64-c461-4390-82e1-d6eef1623ee3 |
-| DEMO-COLLEGE | 9bcee90e-5578-47c2-b733-79eec4af2c1c | cd311b55-3090-410c-9df7-d4d8f748a3e2 |
+| `20261129160302_init` | SQL plus PostgreSQL migration lock present under `apps/api/prisma/migrations` | Applied; finished; not rolled back |
 
-## Resolved setup issues and limits
+The read-only query returned exactly this one migration-history row. It did not
+perform a full schema drift check or inspect institution/campus records.
 
-- Sandbox registry DNS failed with `ENOTFOUND registry.npmjs.org`; the approved
-  external-access retry succeeded. Docker startup also needed that retry.
-- The first migration attempt preceded database readiness and failed; it was
-  rerun successfully after the port override and healthy startup.
-- Corrected a Windows shell quoting issue in the root development command,
-  switched API watching to `tsx watch`, and corrected the compiled API entry path.
-- All requested functional checks ran. Page verification used actual rendered
-  HTTP responses, not a visual browser inspection. No deployment was requested.
-- During the final check, the root `.env` was externally edited: `POSTGRES_DB`
-  became `schooldb`, `POSTGRES_USER` became `postgres`, and `DATABASE_URL`
-  targeted `sachin`. A subsequent `prisma migrate status` failed against `sachin`.
-  The user explicitly requested keeping these edited settings, so they remain
-  unchanged. They do not match the verified volume. Before the next run, align
-  `POSTGRES_DB` and the database in `DATABASE_URL`, and provision matching
-  credentials/database or choose the verified configuration. Merely changing
-  Compose environment values does not reinitialize an existing PostgreSQL volume.
-  The verified database is still `school_college_dev`, owned by `school_app`,
-  on localhost port 55432; its seeded records remain persisted.
-- App servers are stopped after verification; PostgreSQL is left running with
-  the seeded volume. Run `pnpm dev` to resume, or `pnpm db:down` to stop the
-  database while preserving its volume.
+Existing migration workflow (documented, **not run in F001**):
 
-Authentication, student records, attendance, fees, Redis, and file storage are
-intentionally deferred.
+- Apply checked-in migrations: `pnpm db:migrate` →
+  `pnpm --filter @school/api db:migrate` → `prisma migrate deploy`.
+- Author a future migration on an isolated development database:
+  `pnpm --filter @school/api exec prisma migrate dev --name descriptive_name`.
+- Regenerate client when needed: `pnpm db:generate`.
+- Do not use reset, `db push`, or a seed to verify the existing database.
+
+### Local commands
+
+Run these from the repository root with the existing PostgreSQL service available.
+Do not replace the existing `.env` or install another database.
+
+| Purpose | Command |
+| --- | --- |
+| Read-only connectivity and migration-history check | `pnpm db:check` |
+| Start both development apps | `pnpm dev` |
+| Start frontend only | `pnpm --filter @school/web dev` |
+| Start backend only | `pnpm --filter @school/api dev` |
+| Start built frontend | `pnpm --filter @school/web start` |
+| Start built backend | `pnpm --filter @school/api start` |
+| Small API TypeScript check | `pnpm --filter @school/api typecheck` |
+| Milestone checks | `pnpm typecheck` and `pnpm build` |
+
+Web: <http://localhost:3000>. API health: <http://localhost:3001/api/health>.
+Both apps bind to 127.0.0.1. Production start commands require an existing build.
+
+### Checks actually run in F001
+
+- Inspected applicable instructions, manifests, package-manager configuration,
+  environment loader (without printing `.env`), Prisma configuration/schema,
+  initial SQL migration, seed/verification scripts, and app entry points.
+- `node --version` → 24.16.0; `pnpm --version` → 11.5.1.
+- Local installed-package metadata → versions listed above.
+- `git check-ignore .env` → ignored.
+- `pnpm db:check` in the sandbox failed with a sanitized message; the approved
+  retry outside the sandbox **passed**, including the migration-history read.
+- `pnpm --filter @school/api typecheck` → passed.
+- `pnpm list -r --depth 0` was blocked by pnpm store SQLite access in the sandbox;
+  direct local package-metadata reads supplied the installed versions instead.
+- `git diff --check` → passed (line-ending notices only).
+
+No migration, seed, database reset, record overwrite, dependency install/upgrade,
+Docker operation, or broad build was run. The previous 2026-11-29 status reported
+successful builds and healthy/outage/recovery checks against the then-configured
+connection; those are historical results, not checks rerun today. Its old connection
+mismatch is superseded by today's successful probe; no environment repair was made.
+
+### Unknowns and blockers
+
+- No unresolved blocker for F001. The connectivity probe needed access outside
+  the execution sandbox.
+- PostgreSQL server version, service owner/start command, and hosting mechanism
+  were not queried. Removing legacy Docker wiring does not establish how the
+  existing server is hosted; no service migration or stop was attempted.
+- Current record contents, full schema drift, browser appearance, running app
+  availability, and end-to-end behavior were not checked today.
+- An isolated test database and credentials have not been identified or created.
+  Do not use the configured database for future mutating tests.
+
+## Exact next action — F002: login and institution membership
+
+On the next request, inspect only authentication/membership-relevant code and
+confirm the login/bootstrap requirements and an isolated verification database.
+Then implement login and institution membership using the existing stack and
+Prisma migration workflow, connect the screen/API/database, and enforce institution
+scope and record permissions on the server. Use isolated synthetic identities for
+verification. Run focused checks per slice, update this status after each slice,
+and run typecheck/build plus scoped authorization checks at the F002 milestone gate.
+Do not begin student records, attendance, fees, Redis, or file storage in F002.

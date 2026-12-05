@@ -3,8 +3,7 @@
   "packageManager": "pnpm@11.5.1",
   "engines": { "node": ">=24.16.0 <25", "pnpm": "11.5.1" },
   "scripts": {
-    "db:up": "docker compose up -d --wait db",
-    "db:down": "docker compose down",
+    "db:check": "pnpm --filter @school/api db:check",
     "db:generate": "pnpm --filter @school/api db:generate",
     "db:migrate": "pnpm --filter @school/api db:migrate",
     "db:seed": "pnpm --filter @school/api db:seed",
