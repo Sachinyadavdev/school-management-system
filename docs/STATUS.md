@@ -1,6 +1,121 @@
 # Foundation status
 
-## Current task — F015: add institution and membership management UI
+## Current task — F016: scoped role assignments and server-side permission checks
+
+Status: **complete** (with explicit Chrome DevTools blocker reported below).
+Verified 2026-12-07 (Asia/Calcutta).
+Scope: add institution-scoped role assignments supporting multiple roles per
+person (`Institution Admin`, `Registrar`, `Teacher`, `Student`, `Guardian`),
+centralized server-side permission enforcement, reachable modern UI for role
+and office-action workflows, additive Prisma migration, and isolated
+acceptance checks verifying Registrar vs. Student vs. cross-institution Admin
+authorization.
+
+### What works and what changed
+
+- **Schema & additive migration (`apps/api/prisma/schema.prisma`,
+  `20261207095848_scoped_roles`):**
+  - Added `InstitutionRole` enum (`INSTITUTION_ADMIN`, `REGISTRAR`, `TEACHER`,
+    `STUDENT`, `GUARDIAN`), `MembershipRole` (`@@unique([membershipId, role])`,
+    cascade delete on membership), and `OfficeAction` (`institutionId`,
+    `performedByUserId`, `action`, `notes`, `createdAt`).
+  - Authored `20261207095848_scoped_roles` via `prisma migrate dev --name
+    scoped_roles` against an isolated temporary PostgreSQL database (`f016_mig_*`),
+    removed that temporary database, verified additive SQL, applied via
+    `pnpm db:migrate`, and regenerated Prisma client (`pnpm db:generate`).
+    Existing users, institutions, campuses, memberships, and sessions were
+    preserved.
+- **Server-side permissions & API (`apps/api/src/institutions/permissions.ts`,
+  `institutions.service.ts`, `institutions.controller.ts`):**
+  - Centralized `requireMembership(userId, institutionId, permission?)` and
+    `hasPermission(roles, permission)` enforcing live membership + scoped role
+    permissions on the server:
+    - `INSTITUTION_ADMIN`: `institution.members.manage`,
+      `institution.roles.manage`, `institution.campuses.manage`,
+      `office.registrar.execute`.
+    - `REGISTRAR`: `institution.campuses.manage`, `office.registrar.execute`.
+    - `TEACHER`, `STUDENT`, `GUARDIAN`: read-only institution directory; denied
+      (`403`) on office actions, campus creation, membership management, and
+      role assignment.
+  - `POST /api/institutions` automatically grants `INSTITUTION_ADMIN` to the
+    creator's membership. `POST /api/institutions/memberships` accepts optional
+    multi-role `roles[]` (`INSTITUTION_ADMIN` required).
+  - Added `POST /api/institutions/roles` (`409` duplicate role),
+    `DELETE /api/institutions/roles/:roleId` (`400` if removing last
+    `INSTITUTION_ADMIN`), and `POST /api/institutions/office-actions` (`201`
+    for authorized `REGISTRAR` / `INSTITUTION_ADMIN` in that institution; `403`
+    for `STUDENT`/`TEACHER`/`GUARDIAN` or admins from another institution).
+  - Updated `apps/api/prisma/add-membership.ts` (`pnpm db:membership:add`) to
+    accept optional `MEMBERSHIP_ROLE` (defaulting to `INSTITUTION_ADMIN`).
+- **Modern UI & actions (`apps/web/app/roles.ts`, `auth.ts`, `auth-actions.ts`,
+  `globals.css`, `account/page.tsx`, `institutions/page.tsx`):**
+  - `/account` now displays **Your roles** badges for the active institution.
+  - `/institutions` displays color-coded role pills (`Institution Admin`,
+    `Registrar`, `Teacher`, `Student`, `Guardian`) per institution and per member,
+    multi-role checkboxes on **Grant institution membership**, inline **Assign
+    role** + `×` remove controls for `Institution Admin`s, **Office actions
+    (Registrar & Admin)** (`#office-action-form` + **Recent office actions**
+    log), and clear permission-restricted notices for `Student`/`Teacher`/`Guardian`.
+- **Verification suite (`apps/api/prisma/verify-roles.ts`,
+  `verify-institutions.ts`, `verify-memberships.ts`):**
+  - Added `pnpm test:roles` verifying all 5 roles, multiple roles per person,
+    `REGISTRAR` office action + campus creation via UI/API, `STUDENT` and
+    `GUARDIAN` `403` denial + restricted UI, and `INSTITUTION_ADMIN` from
+    College B receiving `403` / `?office=forbidden` on School A.
+
+### Checks actually run in F016
+
+- Temporary-database `prisma migrate dev --name scoped_roles`, `pnpm db:migrate`,
+  `pnpm db:generate`, and `pnpm db:check` (4 applied migrations, read-only
+  `SELECT 1`): **passed**.
+- `pnpm typecheck` (`@school/api` and `@school/web`): **passed**.
+- `pnpm build` (`@school/api` and `@school/web` dynamic routes `/`, `/account`,
+  `/institutions`, `/login`): **passed**.
+- `pnpm test:roles` against fresh `pnpm dev`: **passed**.
+- `pnpm test:memberships` against fresh `pnpm dev`: **passed**.
+- `pnpm test:institutions` against fresh `pnpm dev`: **passed**.
+- `pnpm test:auth` against fresh `pnpm dev`: **passed**.
+- `pnpm db:test:seed`: **passed**.
+- **Browser verification blocker:** Chrome DevTools could not connect
+  (`DevToolsActivePort` missing at `C:\Users\YC COMPUTER\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`;
+  remote debugging disabled at `chrome://inspect/#remote-debugging`), so live
+  Chrome visual inspection of `/institutions` and `/account` could not be
+  automated in F016.
+- Stopped verification `pnpm dev` servers and cleared child processes so ports
+  `3000`/`3001` and `apps/web/.next/dev/lock` are clear.
+- `git diff --check`: **passed** after updating `docs/STATUS.md`.
+
+### How to verify and next action
+
+1. Start both apps from the repository root:
+   ```powershell
+   pnpm dev
+   ```
+2. Sign in at <http://localhost:3000/login> and open
+   <http://localhost:3000/institutions>.
+3. Create an institution (auto-grants **Institution Admin**), use **Grant
+   institution membership** or **Assign role** to give a member multiple roles
+   (for example **Registrar** + **Teacher**), and give another member only
+   **Student**. Create a second institution with a second admin account if
+   testing cross-institution denial.
+4. Expected result:
+   - The **Registrar** sees and submits **Office actions (Registrar & Admin)**
+     and the action appears under **Recent office actions**.
+   - The **Student** sees the restricted permission notice (no office-action
+     form) and API requests are denied (`403`).
+   - An **Institution Admin** from another institution cannot see or execute
+     School A's office action (`403`).
+5. Automated milestone checks (with `pnpm dev` running): `pnpm test:roles`,
+   `pnpm test:memberships`, `pnpm test:institutions`, `pnpm test:auth`, and
+   `pnpm db:test:seed`.
+
+Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
+automated Chrome UI verification; full real-form HTTP + database acceptance and
+`pnpm build` passed.
+Next: **F017 — academic structure foundation (academic years, terms, and
+school/college grade-program hierarchy)**; scoped roles & permissions used F016.
+
+## F015: add institution and membership management UI
 
 Status: **complete** (with explicit Chrome DevTools blocker reported below).
 Verified 2026-12-05 (Asia/Calcutta).
@@ -94,8 +209,9 @@ Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
 automated Chrome UI verification; full real-form HTTP + database acceptance
 (`pnpm test:memberships`, `pnpm test:institutions`, `pnpm test:auth`) and
 `pnpm build` passed.
-Next: **F016 — membership roles and permissions**; this UI institution &
-membership management task used F015.
+Next: **F017 — academic structure foundation (academic years, terms, and
+school/college grade-program hierarchy)**; UI institution/membership management
+used F015 and scoped roles/permissions used F016.
 
 ## F014: verify institution memberships and active-institution selector UI
 
@@ -560,11 +676,13 @@ Run from the repository root (`school-management-system`):
 - Live `pnpm dev` server availability, browser UI checks, `pnpm typecheck`,
   `pnpm build`, `pnpm test:auth`, and `pnpm test:memberships` were not rerun in
   F009.
-- Next: **F016 — membership roles and permissions**;
+- Next: **F017 — academic structure foundation (academic years, terms, and
+  school/college grade-program hierarchy)**;
   foundation re-verification used F009, startup repair used F010, startup
   re-verification used F011, Institution & Campus UI/verification used F012,
-  auth verification used F013, membership/selector verification used F014, and
-  UI institution/membership management used F015.
+  auth verification used F013, membership/selector verification used F014,
+  UI institution/membership management used F015, and scoped roles/permissions
+  used F016.
 
 ## F008: redirect signed-in users away from login
 
@@ -1082,7 +1200,7 @@ mismatch is superseded by today's successful probe; no environment repair was ma
 - An isolated test database and credentials have not been identified or created.
   Do not use the configured database for future mutating tests.
 
-## Exact next action — F016: membership roles and permissions
+## Exact next action — F017: academic structure foundation (academic years, terms, and school/college grade-program hierarchy)
 
 On the next request, define the required membership roles, bootstrap access, and
 allowed actions, then implement a reachable, protected membership-management
