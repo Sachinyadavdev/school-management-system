@@ -77,7 +77,94 @@ export async function selectInstitution(formData: FormData) {
   redirect(`${target}?institution=updated`);
 }
 
+const institutionCodePattern = /^[A-Z0-9][A-Z0-9_-]{1,23}$/;
 const campusCodePattern = /^[A-Z0-9][A-Z0-9_-]{0,23}$/;
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function createInstitution(formData: FormData) {
+  await requireSameOrigin();
+  const token = (await cookies()).get(sessionCookie)?.value;
+  if (!token) redirect('/login');
+  const target = formData.get('returnTo') === '/account' ? '/account' : '/institutions';
+  const rawCode = formData.get('code');
+  const rawName = formData.get('name');
+  const type = formData.get('type');
+  const code = typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
+  const name = typeof rawName === 'string' ? rawName.trim() : '';
+  if (!institutionCodePattern.test(code) || name.length < 2 || name.length > 80
+    || (type !== 'SCHOOL' && type !== 'COLLEGE')) {
+    redirect(`${target}?institutionCreated=invalid`);
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl()}/api/institutions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, name, type }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch { redirect(`${target}?institutionCreated=unavailable`); }
+  if (response.status === 401) redirect('/login');
+  if (response.status === 409) redirect(`${target}?institutionCreated=duplicate`);
+  if (response.status === 400) redirect(`${target}?institutionCreated=invalid`);
+  if (!response.ok) redirect(`${target}?institutionCreated=unavailable`);
+  redirect(`${target}?institutionCreated=created&code=${encodeURIComponent(code)}`);
+}
+
+export async function addMembership(formData: FormData) {
+  await requireSameOrigin();
+  const token = (await cookies()).get(sessionCookie)?.value;
+  if (!token) redirect('/login');
+  const institutionId = formData.get('institutionId');
+  const rawEmail = formData.get('email');
+  const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+  if (typeof institutionId !== 'string' || institutionId.length !== 36
+    || email.length > 254 || !emailPattern.test(email)) {
+    redirect('/institutions?membership=invalid');
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl()}/api/institutions/memberships`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ institutionId, email }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch { redirect('/institutions?membership=unavailable'); }
+  if (response.status === 401) redirect('/login');
+  if (response.status === 403) redirect('/institutions?membership=forbidden');
+  if (response.status === 404) redirect('/institutions?membership=notfound');
+  if (response.status === 409) redirect('/institutions?membership=duplicate');
+  if (response.status === 400) redirect('/institutions?membership=invalid');
+  if (!response.ok) redirect('/institutions?membership=unavailable');
+  redirect('/institutions?membership=added');
+}
+
+export async function removeMembership(formData: FormData) {
+  await requireSameOrigin();
+  const token = (await cookies()).get(sessionCookie)?.value;
+  if (!token) redirect('/login');
+  const membershipId = formData.get('membershipId');
+  if (typeof membershipId !== 'string' || membershipId.length !== 36) {
+    redirect('/institutions?membership=invalid');
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl()}/api/institutions/memberships/${encodeURIComponent(membershipId)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch { redirect('/institutions?membership=unavailable'); }
+  if (response.status === 401) redirect('/login');
+  if (response.status === 403) redirect('/institutions?membership=forbidden');
+  if (response.status === 400) redirect('/institutions?membership=invalid');
+  if (!response.ok) redirect('/institutions?membership=unavailable');
+  redirect('/institutions?membership=removed');
+}
 
 export async function createCampus(formData: FormData) {
   await requireSameOrigin();

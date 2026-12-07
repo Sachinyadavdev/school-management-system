@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Header, Headers, HttpCode, HttpException, Inject, Post,
+  Body, Controller, Delete, Get, Header, Headers, HttpCode, HttpException, Inject, Param, Post,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InstitutionsService } from './institutions.service';
@@ -25,6 +25,30 @@ export class InstitutionsController {
   @Header('Cache-Control', 'no-store')
   directory(@Headers('authorization') authorization?: string) {
     return this.safe(() => this.institutions.directory(authorization));
+  }
+
+  @Post()
+  @HttpCode(201)
+  @Header('Cache-Control', 'no-store')
+  createInstitution(@Body() body: unknown, @Headers('authorization') authorization?: string) {
+    return this.safe(() => this.institutions.createInstitution(body, authorization));
+  }
+
+  @Post('memberships')
+  @HttpCode(201)
+  @Header('Cache-Control', 'no-store')
+  addMembership(@Body() body: unknown, @Headers('authorization') authorization?: string) {
+    return this.safe(() => this.institutions.addMembership(body, authorization));
+  }
+
+  @Delete('memberships/:membershipId')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  removeMembership(
+    @Param('membershipId') membershipId: string,
+    @Headers('authorization') authorization?: string,
+  ) {
+    return this.safe(() => this.institutions.removeMembership(membershipId, authorization));
   }
 
   @Post('campuses')

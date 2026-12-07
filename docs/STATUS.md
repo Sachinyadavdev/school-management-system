@@ -1,6 +1,177 @@
 # Foundation status
 
-## Current task — F013: verify login, logout, password hashing, and protected account UI
+## Current task — F015: add institution and membership management UI
+
+Status: **complete** (with explicit Chrome DevTools blocker reported below).
+Verified 2026-12-05 (Asia/Calcutta).
+Scope: resolve why active-institution selector options and an "Add institution"
+workflow were missing in the UI; add reachable UI and server-enforced endpoints
+for creating institutions (with automatic creator membership) and managing
+institution memberships while preserving account-identity separation and strict
+cross-institution denial.
+
+### What works and what changed
+
+- **Why the UI previously showed no options or Add institution:** a signed-in
+  account with zero memberships saw only an empty message on `/account` and
+  `/institutions`, and there was no UI form anywhere to create an institution or
+  grant memberships without using the CLI.
+- **API (`apps/api/src/institutions/institutions.controller.ts`,
+  `institutions.service.ts`):**
+  - `POST /api/institutions` (authenticated, `no-store`): validates `type`
+    (`SCHOOL` / `COLLEGE`), normalized uppercase `code` (`2–24` chars), and
+    `name` (`2–80` chars); creates the `Institution` and the creator's
+    `Membership` in a single transaction; returns `409 Conflict` if the code
+    already exists so users cannot attach themselves to existing institutions.
+  - `POST /api/institutions/memberships` and
+    `DELETE /api/institutions/memberships/:membershipId` (authenticated,
+    `no-store`): enforce live `Membership` for `session.userId` on the target
+    institution (`403 Forbidden` otherwise), add existing users by email (`404`
+    if unknown, `409` if duplicate), or remove memberships (clearing any
+    referencing `Session.activeMembershipId` via `onDelete: SetNull`).
+  - `GET /api/institutions/directory` now includes each authorized institution's
+    member list (`id`, `userId`, `name`, `email`, `createdAt`; no password
+    hashes). `GET /api/institutions/context` and `POST /api/institutions/active`
+    remain unchanged and independent of `/api/auth/me`.
+- **UI & server actions (`apps/web/app/account/page.tsx`,
+  `apps/web/app/institutions/page.tsx`, `apps/web/app/auth.ts`,
+  `apps/web/app/auth-actions.ts`):**
+  - Added `#add-institution-form` (**Add institution**) to both `/account` and
+    `/institutions` (always rendered, even with zero memberships), so creating
+    a school or college immediately populates the **Active institution**
+    selector (`#institution-selector`) options.
+  - Added **Grant institution membership** (`#add-membership-form`) and per-card
+    **Members** tables with **Remove** buttons on `/institutions`, alongside
+    **Set active**, **Add campus**, and campus tables, with clear success,
+    empty, duplicate, not-found, validation, and permission-denied alerts.
+- **Checks extended (`apps/api/prisma/verify-memberships.ts`):** added
+  end-to-end tests for zero-membership institution creation via `/account`,
+  switching to the created institution, duplicate-code denial, granting/removing
+  memberships via `/institutions`, and `403` / `?membership=forbidden` denial
+  on cross-institution membership tampering.
+
+### Checks actually run in F015
+
+- `pnpm typecheck` (`prisma generate`, `@school/api` and `@school/web`): **passed**.
+- `pnpm build` (`prisma generate`, `@school/api` build, `@school/web` dynamic
+  routes `/`, `/account`, `/institutions`, `/login`): **passed**.
+- `pnpm test:memberships` against freshly started `pnpm dev`: **passed**
+  (dual-member switching & session isolation, single-member tampering denial,
+  zero-membership UI institution creation & switching, duplicate-code denial,
+  membership grant/removal & `403` cross-institution tampering denial, CSRF,
+  and logout revocation; exact-ID cleanup left zero synthetic records).
+- `pnpm test:institutions` against freshly started `pnpm dev`: **passed**.
+- `pnpm test:auth` against freshly started `pnpm dev`: **passed**.
+- **Browser verification blocker:** Chrome DevTools could not connect
+  (`DevToolsActivePort` missing at `C:\Users\YC COMPUTER\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`;
+  remote debugging disabled at `chrome://inspect/#remote-debugging`), so live
+  Chrome visual inspection of `/account` and `/institutions` could not be
+  automated in F015.
+- Stopped verification `pnpm dev` servers and cleared child processes so ports
+  `3000`/`3001` and `apps/web/.next/dev/lock` are clear.
+- `git diff --check`: **passed** after updating `docs/STATUS.md`.
+
+### How to verify and next action
+
+1. Start both apps from the repository root:
+   ```powershell
+   pnpm dev
+   ```
+2. Open <http://localhost:3000/login> and sign in, then visit
+   <http://localhost:3000/account> (or <http://localhost:3000/institutions>).
+3. Use **Add institution** to create a School and a College (for example
+   `MY-SCHOOL` and `MY-COLLEGE`).
+4. Expected result:
+   - Both institutions appear immediately in **Active institution** dropdown
+     options on `/account` and in the cards on `/institutions`.
+   - Switching between them updates `Current institution: ...` and persists
+     across refreshes without changing **Signed in as ...**.
+   - On `/institutions`, **Grant institution membership** lets you add another
+     existing user by email to your own institution, while unauthorized
+     requests for another user's institution are denied (`403`).
+
+Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
+automated Chrome UI verification; full real-form HTTP + database acceptance
+(`pnpm test:memberships`, `pnpm test:institutions`, `pnpm test:auth`) and
+`pnpm build` passed.
+Next: **F016 — membership roles and permissions**; this UI institution &
+membership management task used F015.
+
+## F014: verify institution memberships and active-institution selector UI
+
+Status: **complete** (with explicit Chrome DevTools blocker reported below).
+Verified 2026-12-05 (Asia/Calcutta).
+Scope: verify the existing institution-membership model, separation from account
+identity, active-institution selector UI, and server-side tamper protection
+without changing code, schema, or existing records.
+
+### What works (reused existing implementation)
+
+- **Schema & identity separation (`apps/api/prisma/schema.prisma`):**
+  `Membership` relates `User` and `Institution` (`@@unique([userId, institutionId])`),
+  while `User` credentials/identity (`/api/auth/me`) remain independent of
+  memberships. `Session.activeMembershipId` stores each session's selected
+  institution separately (`onDelete: SetNull`).
+- **Server-enforced endpoints (`apps/api/src/institutions/`):**
+  `GET /api/institutions/context` (`no-store`) queries only the session owner's
+  live memberships; `POST /api/institutions/active` validates UUID input (`400`),
+  verifies live membership for `session.userId` (`403` when unauthorized), and
+  updates only the active session while ignoring caller-supplied user/membership
+  IDs, query params, and headers.
+- **Modern UI (`apps/web/app/account/page.tsx`, `institutions/page.tsx`,
+  `auth-actions.ts`):** `/account` renders the **Active institution** card with
+  the `#institution-selector` dropdown, **Use institution** submit control,
+  `School`/`College` type badges, and clear updated/forbidden/invalid/empty
+  states. `/institutions` also supports switching via **Set active**.
+
+### Checks actually run in F014
+
+- Reused the user's running `pnpm dev` servers on ports `3000` and `3001` (left
+  running untouched).
+- `pnpm test:memberships` against the running web/API/PostgreSQL stack: **passed**
+  - Dual-member user switched `SCHOOL` → `COLLEGE` → `SCHOOL` through the real
+    `/account` server-action form; selection persisted across refreshes while
+    `/api/auth/me` and the `User` record stayed unchanged and a second session
+    for the same user kept an independent selection.
+  - Single-member user saw only their authorized institution; tampered API
+    (`403`) and form (`303 -> /account?institution=forbidden`) requests for the
+    other institution or a random UUID were denied without altering the saved
+    session.
+  - Verified membership uniqueness (`P2002`), invalid input (`400`), anonymous
+    access (`401`), forged headers/query strings, cross-origin CSRF rejection,
+    active membership removal clearing selection + showing zero-membership state,
+    and logout revoking institution endpoints (`401`).
+  - Only its synthetic users, institutions, memberships, and sessions were
+    created and removed; existing records were untouched.
+- **Browser verification blocker:** Chrome DevTools could not connect
+  (`DevToolsActivePort` missing at `C:\Users\YC COMPUTER\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`;
+  remote debugging disabled at `chrome://inspect/#remote-debugging`), so live
+  Chrome visual inspection of `/account` could not be automated in F014.
+- `git diff --check`: **passed** after updating `docs/STATUS.md`.
+- No source code, dependency, schema, migration, or database record changes were
+  needed.
+
+### How to verify and next action
+
+1. With `pnpm dev` running (link your local user to `DEMO-SCHOOL` and
+   `DEMO-COLLEGE` via `pnpm db:membership:add` per `README.md` if needed), sign
+   in at <http://localhost:3000/login> and open <http://localhost:3000/account>.
+2. Under **Active institution**, choose an institution and click **Use
+   institution**, then refresh the page.
+3. Expected result: `Current institution: ...` updates and persists across
+   refreshes, while your account identity (`Signed in as ...`) remains
+   unchanged; only institutions you belong to appear, and forged selections for
+   other institutions are denied (`You do not have access to that institution.`).
+4. Automated check (while `pnpm dev` is running): `pnpm test:memberships`.
+
+Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
+automated Chrome UI verification; full real-form HTTP + database acceptance
+(`pnpm test:memberships`) passed.
+Next: **F016 — membership roles and permissions**; this
+membership/selector verification used F014 and UI institution/membership
+management used F015.
+
+## F013: verify login, logout, password hashing, and protected account UI
 
 Status: **complete** (with explicit Chrome DevTools blocker reported below).
 Verified 2026-12-05 (Asia/Calcutta).
@@ -67,8 +238,8 @@ UI refreshed in F012 without changing code, schema, or existing records.
 Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
 automated Chrome UI verification; full real-form HTTP + database acceptance
 (`pnpm test:auth`) passed.
-Next: **F014 — membership management UI, roles, and permissions**; this auth
-verification task used F013.
+Next: **F015 — membership management UI, roles, and permissions**; this auth
+verification task used F013 and membership/selector verification used F014.
 
 ## F012: Institution and Campus records, uniqueness, and modern UI
 
@@ -389,10 +560,11 @@ Run from the repository root (`school-management-system`):
 - Live `pnpm dev` server availability, browser UI checks, `pnpm typecheck`,
   `pnpm build`, `pnpm test:auth`, and `pnpm test:memberships` were not rerun in
   F009.
-- Next: **F014 — membership management UI, roles, and permissions**;
+- Next: **F016 — membership roles and permissions**;
   foundation re-verification used F009, startup repair used F010, startup
   re-verification used F011, Institution & Campus UI/verification used F012,
-  and auth verification used F013.
+  auth verification used F013, membership/selector verification used F014, and
+  UI institution/membership management used F015.
 
 ## F008: redirect signed-in users away from login
 
@@ -910,7 +1082,7 @@ mismatch is superseded by today's successful probe; no environment repair was ma
 - An isolated test database and credentials have not been identified or created.
   Do not use the configured database for future mutating tests.
 
-## Exact next action — F014: membership management UI, roles, and permissions
+## Exact next action — F016: membership roles and permissions
 
 On the next request, define the required membership roles, bootstrap access, and
 allowed actions, then implement a reachable, protected membership-management

@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { currentAccount, currentInstitutionContext, type Account, type InstitutionContext } from '../auth';
-import { logout, selectInstitution } from '../auth-actions';
+import { createInstitution, logout, selectInstitution } from '../auth-actions';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AccountPage({ searchParams }: {
-  searchParams: Promise<{ error?: string; institution?: string }>;
+  searchParams: Promise<{ error?: string; institution?: string; institutionCreated?: string; code?: string }>;
 }) {
   let account: Account | null;
   try { account = await currentAccount(); } catch {
@@ -38,6 +38,16 @@ export default async function AccountPage({ searchParams }: {
   const institutionError = params.institution === 'forbidden' ? 'You do not have access to that institution.'
     : params.institution === 'invalid' ? 'Choose an institution from your memberships.'
     : params.institution === 'unavailable' ? 'Your institution could not be changed. Please try again.' : null;
+  const createdMessage = params.institutionCreated === 'created'
+    ? { kind: 'success', text: `Institution ${params.code ?? ''} created and added to your memberships.`.trim() }
+    : params.institutionCreated === 'duplicate'
+      ? { kind: 'danger', text: 'An institution with that code already exists.' }
+      : params.institutionCreated === 'invalid'
+        ? { kind: 'danger', text: 'Enter a valid institution code (2–24 letters, numbers, hyphens, or underscores), name (2–80 characters), and type.' }
+        : params.institutionCreated === 'unavailable'
+          ? { kind: 'danger', text: 'The institution could not be created right now. Please try again.' }
+          : null;
+
   return (
     <main>
       <header className="topbar">
@@ -55,7 +65,7 @@ export default async function AccountPage({ searchParams }: {
       <div className="page-header">
         <p className="eyebrow">ACCOUNT &amp; CONTEXT</p>
         <h1>Your account</h1>
-        <p className="intro">Manage your current session and switch between your authorized institutions.</p>
+        <p className="intro">Manage your current session, create institutions, and switch between your authorized memberships.</p>
       </div>
 
       <div className="grid-2">
@@ -98,7 +108,7 @@ export default async function AccountPage({ searchParams }: {
               {institutionError && <p role="alert" className="alert alert-danger">{institutionError}</p>}
               {context.institutions.length === 0 ? (
                 <p className="empty-box">
-                  You do not have any institution memberships yet. Contact your administrator to request access.
+                  You do not have any institution memberships yet. Create an institution below or contact your administrator to request access.
                 </p>
               ) : (
                 <form id="institution-selector" action={selectInstitution} className="auth-form">
@@ -121,13 +131,63 @@ export default async function AccountPage({ searchParams }: {
               )}
               <div className="actions-row">
                 <Link href="/institutions" className="btn-link btn-link-secondary">
-                  View institutions &amp; campuses
+                  View institutions, campuses &amp; memberships
                 </Link>
               </div>
             </>
           )}
         </section>
       </div>
+
+      <section aria-labelledby="add-institution-heading">
+        <h2 id="add-institution-heading">Add institution</h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Create a new school or college institution. Your account is automatically granted membership to the
+          new institution so you can select it above and manage its campuses and members.
+        </p>
+        {createdMessage && (
+          <p role={createdMessage.kind === 'danger' ? 'alert' : 'status'}
+             className={createdMessage.kind === 'danger' ? 'alert alert-danger' : 'alert alert-success'}>
+            {createdMessage.text}
+          </p>
+        )}
+        <form id="add-institution-form" action={createInstitution} className="auth-form">
+          <input type="hidden" name="returnTo" value="/account" />
+          <div className="field">
+            <label htmlFor="inst-type">Institution type</label>
+            <select id="inst-type" name="type" defaultValue="SCHOOL" required>
+              <option value="SCHOOL">School</option>
+              <option value="COLLEGE">College</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="inst-code">Institution code</label>
+            <input
+              id="inst-code"
+              name="code"
+              type="text"
+              placeholder="NORTH-SCHOOL"
+              minLength={2}
+              maxLength={24}
+              pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,23}"
+              required
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="inst-name">Institution name</label>
+            <input
+              id="inst-name"
+              name="name"
+              type="text"
+              placeholder="North Public School"
+              minLength={2}
+              maxLength={80}
+              required
+            />
+          </div>
+          <button type="submit">Add institution</button>
+        </form>
+      </section>
     </main>
   );
 }

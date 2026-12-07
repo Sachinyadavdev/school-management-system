@@ -38,6 +38,12 @@ function selector(html: string) {
   return match;
 }
 
+function formById(html: string, id: string) {
+  const match = new RegExp(`<form\\b[^>]*id="${id}"[^>]*>[\\s\\S]*?<\\/form>`).exec(html)?.[0];
+  assert.ok(match, `Form #${id} must be rendered`);
+  return match;
+}
+
 async function selectApi(login: Login, body: unknown) {
   return request(`${institutionsApi}/active`, {
     method: 'POST', headers: { ...login.headers, 'Content-Type': 'application/json' },
@@ -143,17 +149,75 @@ async function main() {
     await database.membership.delete({ where: { id: fixtures.singleSchool.id } });
     assert.deepEqual(await context(single), { institutions: [], activeInstitution: null });
     assert.equal((await selectApi(single, { institutionId: fixtures.school.id })).status, 403);
+    stage = 'zero-membership user creates institution and switches via UI';
     const emptyPage = await account(single);
     assert.ok(emptyPage.includes('You do not have any institution memberships yet.'));
     assert.ok(emptyPage.includes(fixtures.single.email));
     assert.equal((await database.session.findUnique({ where: { tokenHash: tokenHash(single.token) } }))?.activeMembershipId, null);
+
+    const createdCode = `F015-${randomUUID().slice(0, 8).toUpperCase()}-COL`;
+    const uiCreate = await form(formById(emptyPage, 'add-institution-form'), '/account', {
+      returnTo: '/account',
+      type: 'COLLEGE',
+      code: createdCode,
+      name: 'F015 UI Created College',
+    }, single.cookie);
+    assert.equal(uiCreate.status, 303);
+    assert.equal(uiCreate.headers.get('location'), `/account?institutionCreated=created&code=${encodeURIComponent(createdCode)}`);
+    const createdInst = await database.institution.findUnique({ where: { code: createdCode } });
+    assert.ok(createdInst);
+    institutionIds.push(createdInst.id);
+
+    const singleAfterCreate = await account(single);
+    assert.ok(singleAfterCreate.includes(createdCode));
+    const selectCreated = await form(selector(singleAfterCreate), '/account', { institutionId: createdInst.id }, single.cookie);
+    assert.equal(selectCreated.status, 303);
+    assert.equal(selectCreated.headers.get('location'), '/account?institution=updated');
+    assert.equal((await context(single)).activeInstitution?.id, createdInst.id);
+
+    // Duplicate institution code cannot be used to attach to an existing institution.
+    const exactDup = await form(formById(singleAfterCreate, 'add-institution-form'), '/account', {
+      returnTo: '/account',
+      type: 'COLLEGE',
+      code: createdCode,
+      name: 'Duplicate Created Code',
+    }, single.cookie);
+    assert.equal(exactDup.status, 303);
+    assert.equal(exactDup.headers.get('location'), '/account?institutionCreated=duplicate');
+
+    stage = 'granting and removing membership in UI with server authorization';
+    const instPage = await (await request(`${web}/institutions`, { headers: { Cookie: single.cookie } })).text();
+    const grantForm = formById(instPage, 'add-membership-form');
+    const forgedGrant = await form(grantForm, '/institutions', {
+      institutionId: fixtures.college.id,
+      email: fixtures.single.email,
+    }, single.cookie);
+    assert.equal(forgedGrant.status, 303);
+    assert.equal(forgedGrant.headers.get('location'), '/institutions?membership=forbidden');
+
+    const validGrant = await form(grantForm, '/institutions', {
+      institutionId: createdInst.id,
+      email: fixtures.dual.email,
+    }, single.cookie);
+    assert.equal(validGrant.status, 303);
+    assert.equal(validGrant.headers.get('location'), '/institutions?membership=added');
+    assert.ok((await context(dual)).institutions.some((item) => item.id === createdInst.id));
+
+    const dualMemberRecord = await database.membership.findUnique({
+      where: { userId_institutionId: { userId: fixtures.dual.id, institutionId: createdInst.id } },
+    });
+    assert.ok(dualMemberRecord);
+    assert.equal((await request(`${institutionsApi}/memberships/${dualMemberRecord.id}`, {
+      method: 'DELETE',
+      headers: dual.headers,
+    })).status, 200);
 
     stage = 'logout invalidates institution access';
     assert.equal((await request(`${api}/logout`, { method: 'POST', headers: dual.headers })).status, 204);
     assert.equal((await request(`${institutionsApi}/context`, { headers: dual.headers })).status, 401);
     assert.equal((await selectApi(dual, { institutionId: fixtures.college.id })).status, 401);
     console.log('PASS: dual-member web switching and refresh; session isolation; unchanged account identity.');
-    console.log('PASS: single-member API/form/header/query tampering denied; membership removal and logout revoke access.');
+    console.log('PASS: Add institution, membership grant/removal, and single-member API/form/header/query tampering denied.');
   } catch {
     console.error(`Membership verification failed at: ${stage}. Details suppressed.`);
     process.exitCode = 1;

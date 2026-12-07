@@ -7,7 +7,8 @@ export type Account = { id: string; name: string; email: string };
 export type Institution = { id: string; code: string; name: string; type: 'SCHOOL' | 'COLLEGE' };
 export type InstitutionContext = { institutions: Institution[]; activeInstitution: Institution | null };
 export type Campus = { id: string; code: string; name: string; createdAt: string };
-export type InstitutionDirectoryItem = Institution & { campuses: Campus[] };
+export type InstitutionMember = { id: string; userId: string; name: string; email: string; createdAt: string };
+export type InstitutionDirectoryItem = Institution & { campuses: Campus[]; memberships: InstitutionMember[] };
 export type InstitutionDirectory = { institutions: InstitutionDirectoryItem[]; activeInstitutionId: string | null };
 
 async function authenticatedGet<T>(path: string): Promise<T | null> {
