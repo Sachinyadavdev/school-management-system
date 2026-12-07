@@ -13,6 +13,14 @@ enum InstitutionType {
   COLLEGE
 }
 
+enum InstitutionRole {
+  INSTITUTION_ADMIN
+  REGISTRAR
+  TEACHER
+  STUDENT
+  GUARDIAN
+}
+
 model User {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique
@@ -22,6 +30,7 @@ model User {
   updatedAt    DateTime  @updatedAt
   sessions     Session[]
   memberships  Membership[]
+  officeActions OfficeAction[]
 }
 
 model Session {
@@ -39,27 +48,53 @@ model Session {
 }
 
 model Membership {
-  id            String      @id @default(uuid()) @db.Uuid
-  userId        String      @db.Uuid
-  institutionId String      @db.Uuid
-  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  createdAt     DateTime    @default(now())
+  id            String           @id @default(uuid()) @db.Uuid
+  userId        String           @db.Uuid
+  institutionId String           @db.Uuid
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution   Institution      @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdAt     DateTime         @default(now())
   sessions      Session[]
+  roles         MembershipRole[]
 
   @@unique([userId, institutionId])
   @@index([institutionId])
 }
 
+model MembershipRole {
+  id           String          @id @default(uuid()) @db.Uuid
+  membershipId String          @db.Uuid
+  role         InstitutionRole
+  membership   Membership      @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  createdAt    DateTime        @default(now())
+
+  @@unique([membershipId, role])
+  @@index([membershipId])
+}
+
 model Institution {
-  id        String          @id @default(uuid()) @db.Uuid
-  code      String          @unique
-  name      String
-  type      InstitutionType
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-  campuses  Campus[]
-  memberships Membership[]
+  id            String          @id @default(uuid()) @db.Uuid
+  code          String          @unique
+  name          String
+  type          InstitutionType
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  campuses      Campus[]
+  memberships   Membership[]
+  officeActions OfficeAction[]
+}
+
+model OfficeAction {
+  id                String      @id @default(uuid()) @db.Uuid
+  institutionId     String      @db.Uuid
+  performedByUserId String      @db.Uuid
+  action            String
+  notes             String?
+  institution       Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  performedByUser   User        @relation(fields: [performedByUserId], references: [id], onDelete: Cascade)
+  createdAt         DateTime    @default(now())
+
+  @@index([institutionId, createdAt])
 }
 
 model Campus {

@@ -7,3 +7,9 @@ generated/
 !.env.example
 *.tsbuildinfo
 *.log
+*.zip
+*.rar
+*.7z
+*.rar
+*.rar
+*.rar
