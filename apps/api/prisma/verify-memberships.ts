@@ -203,13 +203,22 @@ async function main() {
     assert.equal(validGrant.headers.get('location'), '/institutions?membership=added');
     assert.ok((await context(dual)).institutions.some((item) => item.id === createdInst.id));
 
+    const singleCreatedMembership = await database.membership.findUnique({
+      where: { userId_institutionId: { userId: fixtures.single.id, institutionId: createdInst.id } },
+    });
+    assert.ok(singleCreatedMembership);
+    assert.equal((await request(`${institutionsApi}/memberships/${singleCreatedMembership.id}`, {
+      method: 'DELETE',
+      headers: dual.headers,
+    })).status, 403);
+
     const dualMemberRecord = await database.membership.findUnique({
       where: { userId_institutionId: { userId: fixtures.dual.id, institutionId: createdInst.id } },
     });
     assert.ok(dualMemberRecord);
     assert.equal((await request(`${institutionsApi}/memberships/${dualMemberRecord.id}`, {
       method: 'DELETE',
-      headers: dual.headers,
+      headers: single.headers,
     })).status, 200);
 
     stage = 'logout invalidates institution access';

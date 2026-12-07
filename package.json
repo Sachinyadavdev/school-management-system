@@ -13,6 +13,7 @@
     "db:membership:add": "pnpm --filter @school/api db:membership:add",
     "test:memberships": "pnpm --filter @school/api test:memberships",
     "test:institutions": "pnpm --filter @school/api test:institutions",
+    "test:roles": "pnpm --filter @school/api test:roles",
     "db:verify": "pnpm --filter @school/api db:verify",
     "dev": "pnpm --parallel --filter @school/web --filter @school/api dev",
     "typecheck": "pnpm db:generate && pnpm -r typecheck",

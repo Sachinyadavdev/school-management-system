@@ -64,11 +64,14 @@ async function main() {
       const zero = await tx.user.create({
         data: { email: `${prefix.toLowerCase()}-zero@example.test`, name: 'F012 Zero Member', passwordHash },
       });
-      await tx.membership.createMany({
+      const dualSchool = await tx.membership.create({ data: { userId: dual.id, institutionId: school.id } });
+      const dualCollege = await tx.membership.create({ data: { userId: dual.id, institutionId: college.id } });
+      const singleSchool = await tx.membership.create({ data: { userId: single.id, institutionId: school.id } });
+      await tx.membershipRole.createMany({
         data: [
-          { userId: dual.id, institutionId: school.id },
-          { userId: dual.id, institutionId: college.id },
-          { userId: single.id, institutionId: school.id },
+          { membershipId: dualSchool.id, role: 'REGISTRAR' },
+          { membershipId: dualCollege.id, role: 'REGISTRAR' },
+          { membershipId: singleSchool.id, role: 'REGISTRAR' },
         ],
       });
       return { school, college, dual, single, zero };

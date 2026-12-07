@@ -3,6 +3,7 @@
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { apiUrl, sessionCookie } from './auth';
+import { INSTITUTION_ROLES, type InstitutionRole } from './roles';
 
 async function requireSameOrigin() {
   const request = await headers();
@@ -119,6 +120,9 @@ export async function addMembership(formData: FormData) {
   const institutionId = formData.get('institutionId');
   const rawEmail = formData.get('email');
   const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+  const selectedRoles = formData.getAll('roles').filter(
+    (entry): entry is InstitutionRole => typeof entry === 'string' && INSTITUTION_ROLES.includes(entry as InstitutionRole),
+  );
   if (typeof institutionId !== 'string' || institutionId.length !== 36
     || email.length > 254 || !emailPattern.test(email)) {
     redirect('/institutions?membership=invalid');
@@ -128,7 +132,7 @@ export async function addMembership(formData: FormData) {
     response = await fetch(`${apiUrl()}/api/institutions/memberships`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ institutionId, email }),
+      body: JSON.stringify({ institutionId, email, roles: [...new Set(selectedRoles)] }),
       cache: 'no-store',
       signal: AbortSignal.timeout(5000),
     });
@@ -164,6 +168,88 @@ export async function removeMembership(formData: FormData) {
   if (response.status === 400) redirect('/institutions?membership=invalid');
   if (!response.ok) redirect('/institutions?membership=unavailable');
   redirect('/institutions?membership=removed');
+}
+
+export async function assignRole(formData: FormData) {
+  await requireSameOrigin();
+  const token = (await cookies()).get(sessionCookie)?.value;
+  if (!token) redirect('/login');
+  const membershipId = formData.get('membershipId');
+  const role = formData.get('role');
+  if (typeof membershipId !== 'string' || membershipId.length !== 36
+    || typeof role !== 'string' || !INSTITUTION_ROLES.includes(role as InstitutionRole)) {
+    redirect('/institutions?role=invalid');
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl()}/api/institutions/roles`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ membershipId, role }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch { redirect('/institutions?role=unavailable'); }
+  if (response.status === 401) redirect('/login');
+  if (response.status === 403) redirect('/institutions?role=forbidden');
+  if (response.status === 409) redirect('/institutions?role=duplicate');
+  if (response.status === 400) redirect('/institutions?role=invalid');
+  if (!response.ok) redirect('/institutions?role=unavailable');
+  redirect('/institutions?role=assigned');
+}
+
+export async function removeRole(formData: FormData) {
+  await requireSameOrigin();
+  const token = (await cookies()).get(sessionCookie)?.value;
+  if (!token) redirect('/login');
+  const roleId = formData.get('roleId');
+  if (typeof roleId !== 'string' || roleId.length !== 36) {
+    redirect('/institutions?role=invalid');
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl()}/api/institutions/roles/${encodeURIComponent(roleId)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch { redirect('/institutions?role=unavailable'); }
+  if (response.status === 401) redirect('/login');
+  if (response.status === 403) redirect('/institutions?role=forbidden');
+  if (response.status === 400) redirect('/institutions?role=lastadmin');
+  if (!response.ok) redirect('/institutions?role=unavailable');
+  redirect('/institutions?role=removed');
+}
+
+export async function executeOfficeAction(formData: FormData) {
+  await requireSameOrigin();
+  const token = (await cookies()).get(sessionCookie)?.value;
+  if (!token) redirect('/login');
+  const institutionId = formData.get('institutionId');
+  const rawAction = formData.get('action');
+  const rawNotes = formData.get('notes');
+  const action = typeof rawAction === 'string' ? rawAction.trim() : '';
+  const notes = typeof rawNotes === 'string' ? rawNotes.trim() : '';
+  if (typeof institutionId !== 'string' || institutionId.length !== 36
+    || action.length < 2 || action.length > 80 || notes.length > 240) {
+    redirect('/institutions?office=invalid');
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl()}/api/institutions/office-actions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ institutionId, action, notes: notes || null }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch { redirect('/institutions?office=unavailable'); }
+  if (response.status === 401) redirect('/login');
+  if (response.status === 403) redirect('/institutions?office=forbidden');
+  if (response.status === 400) redirect('/institutions?office=invalid');
+  if (!response.ok) redirect('/institutions?office=unavailable');
+  redirect('/institutions?office=executed');
 }
 
 export async function createCampus(formData: FormData) {

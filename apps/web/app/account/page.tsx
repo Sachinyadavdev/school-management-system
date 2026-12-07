@@ -1,7 +1,11 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { currentAccount, currentInstitutionContext, type Account, type InstitutionContext } from '../auth';
+import {
+  currentAccount, currentInstitutionContext, currentInstitutionDirectory,
+  type Account, type InstitutionContext, type InstitutionDirectory,
+} from '../auth';
 import { createInstitution, logout, selectInstitution } from '../auth-actions';
+import { ROLE_BADGE_CLASS, ROLE_LABELS } from '../roles';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,6 +38,13 @@ export default async function AccountPage({ searchParams }: {
   let contextUnavailable = false;
   try { context = await currentInstitutionContext(); } catch { contextUnavailable = true; }
   if (!contextUnavailable && !context) redirect('/login');
+
+  let directory: InstitutionDirectory | null = null;
+  try { directory = await currentInstitutionDirectory(); } catch { directory = null; }
+  const activeRoles = directory?.institutions.find(
+    (item) => item.id === context?.activeInstitution?.id,
+  )?.currentUserRoles ?? [];
+
   const params = await searchParams;
   const institutionError = params.institution === 'forbidden' ? 'You do not have access to that institution.'
     : params.institution === 'invalid' ? 'Choose an institution from your memberships.'
@@ -102,6 +113,16 @@ export default async function AccountPage({ searchParams }: {
                   ? `Current institution: ${context.activeInstitution.name} (${context.activeInstitution.code})`
                   : 'No active institution selected.'}
               </p>
+              {context.activeInstitution && (
+                <div className="badge-row" style={{ marginBottom: 14 }}>
+                  <span className="muted">Your roles:</span>
+                  {activeRoles.length === 0 ? (
+                    <span className="badge badge-code">No roles assigned</span>
+                  ) : activeRoles.map((role) => (
+                    <span key={role} className={`badge ${ROLE_BADGE_CLASS[role]}`}>{ROLE_LABELS[role]}</span>
+                  ))}
+                </div>
+              )}
               {params.institution === 'updated' && (
                 <p role="status" className="alert alert-success">Your active institution has been updated.</p>
               )}
@@ -131,7 +152,7 @@ export default async function AccountPage({ searchParams }: {
               )}
               <div className="actions-row">
                 <Link href="/institutions" className="btn-link btn-link-secondary">
-                  View institutions, campuses &amp; memberships
+                  View institutions, roles &amp; office actions
                 </Link>
               </div>
             </>
@@ -142,8 +163,9 @@ export default async function AccountPage({ searchParams }: {
       <section aria-labelledby="add-institution-heading">
         <h2 id="add-institution-heading">Add institution</h2>
         <p className="muted" style={{ marginTop: 0 }}>
-          Create a new school or college institution. Your account is automatically granted membership to the
-          new institution so you can select it above and manage its campuses and members.
+          Create a new school or college institution. Your account is automatically granted{' '}
+          <strong>Institution Admin</strong> membership to the new institution so you can select it above,
+          assign roles, and manage campuses.
         </p>
         {createdMessage && (
           <p role={createdMessage.kind === 'danger' ? 'alert' : 'status'}

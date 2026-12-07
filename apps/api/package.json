@@ -15,6 +15,7 @@
     "db:membership:add": "tsx prisma/add-membership.ts",
     "test:memberships": "tsx prisma/verify-memberships.ts",
     "test:institutions": "tsx prisma/verify-institutions.ts",
+    "test:roles": "tsx prisma/verify-roles.ts",
     "db:verify": "tsx prisma/verify.ts"
   },
   "dependencies": {
