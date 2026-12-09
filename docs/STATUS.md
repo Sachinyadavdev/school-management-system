@@ -1,6 +1,83 @@
 # Foundation status
 
-## Current task — F016: scoped role assignments and server-side permission checks
+## Current task — F017: modernize and complete home page UI
+
+Status: **complete** (with explicit Chrome DevTools blocker reported below).
+Verified 2026-12-09 (Asia/Calcutta).
+Scope: redesign and complete the `/` home page (`apps/web/app/page.tsx` and
+`apps/web/app/globals.css`) so it presents a polished, modern, complete entry
+screen tailored to both signed-out visitors and signed-in users while keeping
+strict institution-scope enforcement and all auth navigation contracts.
+
+### What works and what changed
+
+- **Home page (`apps/web/app/page.tsx`, `apps/web/app/globals.css`):**
+  - Added a modern two-column **hero panel** (`.hero-panel`) featuring a live
+    PostgreSQL operational status pill (`All systems operational` / error
+    label), workspace headline, and contextual primary/secondary CTAs (`Open
+    institutions & roles` + `Switch active institution` when signed in; `Sign
+    in to workspace` + `Account portal` when signed out).
+  - Added a contextual **side summary card** (`.hero-side-card`):
+    - **Signed in:** fetches `currentInstitutionDirectory()` on the server
+      (strictly scoped to the validated session) and shows user name/email,
+      active institution + `School`/`College`/role badges, and live metrics
+      (authorized institutions, campuses, recent office actions).
+    - **Signed out:** shows **Platform readiness** without exposing any
+      institution or user records, with organization/role capability badges and
+      session specs (`2` org types, `5` scoped roles, `8h` session TTL).
+  - Added **Your authorized institutions** preview grid when signed in (up to
+    4 cards with `School`/`College`, code, `Active` badge, campus/member counts,
+    and role pills, or a direct prompt to create/link an institution when 0
+    memberships exist).
+  - Added a 3-column **Core capabilities** grid (`Schools, colleges & campuses`,
+    `Hardened authentication`, `Scoped role permissions`), a dedicated **System
+    health** card (`All systems operational`, HTTP status badge, **Refresh
+    check** action), a 3-step **Workspace workflow** guide, and a structured
+    footer (`.site-footer`).
+  - Preserved all existing auth/health contracts (`/` hides `/login` links
+    when signed in, exposes `/login` when signed out, and keeps `/account` and
+    `/institutions` reachable).
+
+### Checks actually run in F017
+
+- `pnpm --filter @school/web typecheck`: **passed**.
+- `pnpm --filter @school/web build` (Next.js 16.4.6 production build with
+  dynamic `/`, `/account`, `/institutions`, `/login`): **passed**.
+- Reused the user's running `pnpm dev` servers on ports `3000` and `3001` (left
+  running untouched):
+  - `GET http://127.0.0.1:3000/` returned HTTP `200` with `UNIFIED ACADEMIC
+    OPERATIONS`, `All systems operational`, and `Platform readiness`.
+  - `pnpm test:auth`: **passed** (confirming signed-in `/` hides `/login` and
+    keeps `/account`, signed-out `/` shows `/login`, and login/refresh/logout
+    continue working).
+- **Browser verification blocker:** Chrome DevTools could not connect
+  (`DevToolsActivePort` missing at `C:\Users\YC COMPUTER\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`;
+  remote debugging disabled at `chrome://inspect/#remote-debugging`), so live
+  Chrome visual layout inspection of `/` could not be automated in F017.
+- `git diff --check`: **passed** after updating `docs/STATUS.md`.
+- No API source, schema, migration, or database record changes were needed.
+
+### How to verify and next action
+
+1. With `pnpm dev` running, open <http://localhost:3000> in your browser while
+   signed out.
+   - Expected: modern hero panel with **All systems operational** status pill,
+     **Platform readiness** card, 3-column capabilities grid, **System health**
+     (`HTTP 200`), **Workspace workflow**, and **Sign in** navigation.
+2. Sign in at <http://localhost:3000/login> and navigate back to **Home**
+   (`http://localhost:3000/`).
+   - Expected: top bar hides **Sign in** and shows **Institutions** + **My
+     account**; hero side card switches to **Signed-in workspace** with your
+     active institution, role pills, and live counts; **Your authorized
+     institutions** cards appear below.
+
+Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
+automated Chrome rendering inspection; Next.js build, live SSR HTML check, and
+`pnpm test:auth` passed.
+Next: **F018 — academic structure foundation (academic years, terms, and
+school/college grade-program hierarchy)**; home page UI polish used F017.
+
+## F016: scoped role assignments and server-side permission checks
 
 Status: **complete** (with explicit Chrome DevTools blocker reported below).
 Verified 2026-12-07 (Asia/Calcutta).
@@ -112,8 +189,9 @@ authorization.
 Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
 automated Chrome UI verification; full real-form HTTP + database acceptance and
 `pnpm build` passed.
-Next: **F017 — academic structure foundation (academic years, terms, and
-school/college grade-program hierarchy)**; scoped roles & permissions used F016.
+Next: **F018 — academic structure foundation (academic years, terms, and
+school/college grade-program hierarchy)**; scoped roles & permissions used F016
+and home page UI polish used F017.
 
 ## F015: add institution and membership management UI
 
@@ -676,13 +754,13 @@ Run from the repository root (`school-management-system`):
 - Live `pnpm dev` server availability, browser UI checks, `pnpm typecheck`,
   `pnpm build`, `pnpm test:auth`, and `pnpm test:memberships` were not rerun in
   F009.
-- Next: **F017 — academic structure foundation (academic years, terms, and
+- Next: **F018 — academic structure foundation (academic years, terms, and
   school/college grade-program hierarchy)**;
   foundation re-verification used F009, startup repair used F010, startup
   re-verification used F011, Institution & Campus UI/verification used F012,
   auth verification used F013, membership/selector verification used F014,
-  UI institution/membership management used F015, and scoped roles/permissions
-  used F016.
+  UI institution/membership management used F015, scoped roles/permissions
+  used F016, and home page UI polish used F017.
 
 ## F008: redirect signed-in users away from login
 
@@ -1200,7 +1278,7 @@ mismatch is superseded by today's successful probe; no environment repair was ma
 - An isolated test database and credentials have not been identified or created.
   Do not use the configured database for future mutating tests.
 
-## Exact next action — F017: academic structure foundation (academic years, terms, and school/college grade-program hierarchy)
+## Exact next action — F018: academic structure foundation (academic years, terms, and school/college grade-program hierarchy)
 
 On the next request, define the required membership roles, bootstrap access, and
 allowed actions, then implement a reachable, protected membership-management
