@@ -4,19 +4,13 @@ import {
   currentAccount, currentInstitutionContext, currentInstitutionDirectory,
   type Account, type InstitutionContext, type InstitutionDirectory,
 } from '../auth';
-import { createInstitution, logout, selectInstitution } from '../auth-actions';
+import { createInstitution, selectInstitution } from '../auth-actions';
+import { DashboardShell } from '../dashboard-shell';
 import { ROLE_BADGE_CLASS, ROLE_LABELS } from '../roles';
 import { SiteFooter } from '../site-footer';
 import { SiteHeader } from '../site-header';
 
 export const dynamic = 'force-dynamic';
-
-function initialsFor(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'U';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 export default async function AccountPage({ searchParams }: {
   searchParams: Promise<{ error?: string; institution?: string; institutionCreated?: string; code?: string }>;
@@ -101,11 +95,15 @@ export default async function AccountPage({ searchParams }: {
           : null;
 
   return (
-    <main>
-      <SiteHeader activePath="/account" account={account} activeInstitution={activeInstitution} />
-
-      <section className="dash-hero" aria-labelledby="dashboard-title">
-        <div className="dash-hero-main">
+    <DashboardShell
+      activePath="/account"
+      account={account}
+      activeInstitution={activeInstitution}
+      activeRoles={activeRoles}
+      logoutError={params.error === 'logout'}
+    >
+      <section className="dash-banner" aria-labelledby="dashboard-title">
+        <div className="dash-banner-content">
           <div className="dash-session-pill">
             <span className="auth-live-dot" aria-hidden="true" />
             <span>Authenticated Session · 8h TTL</span>
@@ -116,50 +114,15 @@ export default async function AccountPage({ searchParams }: {
             Welcome back, <strong>{account.name}</strong>. Monitor your authorized schools and colleges,
             switch your active institutional context, and launch campus operations.
           </p>
-          <div className="actions-row" style={{ marginTop: 18 }}>
-            <Link href="/institutions" className="btn-link">
-              Open institutions &amp; roles
-            </Link>
-            <Link href="/modules" className="btn-link btn-link-secondary">
-              Explore modules
-            </Link>
-          </div>
         </div>
-
-        <aside className="dash-profile-card" aria-labelledby="profile-heading">
-          <div className="dash-profile-top">
-            <div className="dash-avatar" aria-hidden="true">{initialsFor(account.name)}</div>
-            <div style={{ minWidth: 0 }}>
-              <p className="stat-label" style={{ marginBottom: 2 }}>Signed in as</p>
-              <h2 id="profile-heading" className="dash-profile-name">Signed in as {account.name}</h2>
-              <p className="dash-profile-email">{account.email}</p>
-            </div>
-          </div>
-
-          <div className="dash-profile-meta">
-            <div>
-              <span className="dash-meta-label">Active context</span>
-              <span className="dash-meta-value">
-                {activeInstitution ? `${activeInstitution.name} (${activeInstitution.code})` : 'Not selected'}
-              </span>
-            </div>
-            <div>
-              <span className="dash-meta-label">Session persistence</span>
-              <span className="dash-meta-value">Active across refreshes</span>
-            </div>
-          </div>
-
-          {params.error === 'logout' && (
-            <p role="alert" className="alert alert-danger" style={{ margin: '0 0 10px' }}>
-              Sign-out could not be completed. Please try again.
-            </p>
-          )}
-
-          {/* Keep logout as the first form on /account so auth tests target it reliably. */}
-          <form action={logout} className="dash-logout-form">
-            <button type="submit" className="dash-logout-btn">Sign out</button>
-          </form>
-        </aside>
+        <div className="dash-banner-actions">
+          <Link href="/institutions" className="btn-link">
+            Open institutions &amp; roles
+          </Link>
+          <Link href="/modules" className="btn-link btn-link-secondary">
+            Explore modules
+          </Link>
+        </div>
       </section>
 
       <section className="dash-kpi-grid" aria-label="Workspace metrics">
@@ -472,8 +435,6 @@ export default async function AccountPage({ searchParams }: {
           </section>
         </div>
       </div>
-
-      <SiteFooter signedIn />
-    </main>
+    </DashboardShell>
   );
 }

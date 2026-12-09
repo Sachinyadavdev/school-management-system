@@ -1,6 +1,167 @@
 # Foundation status
 
-## Current task — F020: modernize and animate sign-in page UI
+## Current task — F022: shared dashboard shell & sidebar across logged-in pages
+
+Status: **complete** (with explicit Chrome DevTools blocker reported below).
+Verified 2026-12-09 (Asia/Calcutta).
+Scope: unify all logged-in workspace pages (`/account` and `/institutions`)
+under a shared dashboard shell with a persistent sidebar (`apps/web/app/dashboard-shell.tsx`,
+`apps/web/app/account/page.tsx`, `apps/web/app/institutions/page.tsx`, and
+`apps/web/app/globals.css`) while preserving every existing authentication,
+membership, campus, role, and office-action workflow.
+
+### What works and what changed
+
+- **Reusable dashboard shell & sidebar (`apps/web/app/dashboard-shell.tsx`,
+  `apps/web/app/globals.css`):**
+  - Added `<DashboardShell />` (`.dash-shell`) combining `<SiteHeader />`, a
+    sticky left `.dash-sidebar`, the `.dash-workspace` main panel, and
+    `<SiteFooter signedIn />`.
+  - **Sidebar sections:**
+    - Active workspace context summary (active institution badge, code, name,
+      and scoped roles, or link to select one).
+    - Primary dashboard navigation (**Dashboard overview** `/account`,
+      **Institutions & roles** `/institutions`) with active highlight
+      (`aria-current="page"`), contextual in-page anchor shortcuts, and
+      platform links (**Modules**, **Platform home**).
+    - Dark-slate signed-in profile footer card with initials avatar, name,
+      email, and **Sign out** form (kept as the first form in the DOM on
+      `/account`).
+  - Responsive layout collapses smoothly to a compact top workspace bar at
+    `<= 1060px`.
+- **Unified `/account` & `/institutions` dashboard experience:**
+  - Updated `apps/web/app/account/page.tsx` and
+    `apps/web/app/institutions/page.tsx` to render inside `<DashboardShell />`
+    with matching `.dash-banner` welcome headers, 4-card `.dash-kpi-grid`
+    metrics, and animated `.dash-card` sections for provisioning, office
+    actions, campuses, memberships/roles, and institution directory cards.
+
+### Checks actually run in F022
+
+- `pnpm --filter @school/web typecheck`: **passed**.
+- `pnpm --filter @school/web build` (Next.js 16.4.6 production build with
+  dynamic `/`, `/about`, `/account`, `/contact`, `/institutions`, `/login`,
+  `/modules`): **passed**.
+- `pnpm test:auth` (against the running `pnpm dev` servers and PostgreSQL):
+  **passed**.
+- `pnpm test:memberships` (against the running `pnpm dev` servers and
+  PostgreSQL): **passed**.
+- `pnpm test:institutions` (against the running `pnpm dev` servers and
+  PostgreSQL): **passed** (verified `/institutions` zero-membership empty state,
+  campus creation across School/College, duplicate rejection, cross-institution
+  denial, validation, and CSRF).
+- `pnpm test:roles` (against the running `pnpm dev` servers and PostgreSQL):
+  **passed** (verified all 5 roles, multi-role assignments, office action
+  execution, student/guardian restrictions, and cross-institution 403 denials).
+- **Browser verification blocker:** Chrome DevTools could not connect
+  (`DevToolsActivePort` missing at
+  `C:\Users\YC COMPUTER\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`;
+  remote debugging disabled at `chrome://inspect/#remote-debugging`), so live
+  Chrome visual inspection of the shared dashboard shell could not be
+  automated.
+- No API source, schema, migration, or persistent database record changes were
+  made.
+
+### How to verify and next action
+
+1. Sign in at <http://localhost:3000/login> and navigate between
+   <http://localhost:3000/account> and <http://localhost:3000/institutions>.
+2. Expected result:
+   - Both `/account` and `/institutions` share the sticky left dashboard sidebar
+     (active context, workspace nav links, section shortcuts, and dark profile
+     card with **Sign out**), paired with the dashboard banner, 4 KPI cards, and
+     elevated management cards.
+   - Resizing below `1060px` stacks the sidebar cleanly above the main cards.
+
+Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
+automated Chrome rendering inspection; Next.js typecheck/build and all four
+integration test suites (`pnpm test:auth`, `pnpm test:memberships`,
+`pnpm test:institutions`, `pnpm test:roles`) passed.
+Next: **F023 — academic structure foundation (academic years, terms, and
+school/college grade-program hierarchy)**; shared logged-in dashboard shell
+used F022.
+
+## F021: modernize post-login dashboard UI on `/account`
+
+Status: **complete** (with explicit Chrome DevTools blocker reported below).
+Verified 2026-12-09 (Asia/Calcutta).
+Scope: redesign the post-login landing page (`/account` in
+`apps/web/app/account/page.tsx` and `apps/web/app/globals.css`) into a modern,
+animated institutional operations dashboard while preserving all session,
+context-switching, institution-creation, logout, and authorization contracts.
+
+### What works and what changed
+
+- **Dashboard hero & session profile card (`apps/web/app/account/page.tsx`,
+  `apps/web/app/globals.css`):**
+  - Added `.dash-hero` with an `Authenticated Session · 8h TTL` live status
+    pill, `WORKSPACE DASHBOARD` eyebrow, `Your account` heading, welcome
+    summary, and primary CTAs (**Open institutions & roles**, **Explore
+    modules**).
+  - Added dark-slate `.dash-profile-card` displaying initials avatar, user name
+    and email, active context summary, session persistence note, and the
+    primary **Sign out** form (kept as the first form on `/account`).
+- **4-card KPI strip (`.dash-kpi-grid`):**
+  - Displays live server-scoped metrics from `currentInstitutionDirectory()`:
+    **Authorized institutions** (with School/College breakdown), **Active
+    institution** code & scope, **Scoped roles** count, and **Campuses &
+    members** count.
+- **Two-column workspace grid (`.dash-main-grid`):**
+  - **Left column:** **Active institution** context switcher card
+    (`#institution-selector` with role chips and `#active-institution` status),
+    **Your institutions** directory preview cards (showing type/code/`Active`
+    badges, campus/member/action counts, and scoped role pills), and **Recent
+    office actions** audit feed (scoped to the active institution or user's
+    authorized institutions).
+  - **Right column:** **Quick navigation** tile shortcuts (`/institutions`,
+    `/modules`, `/`) and **Add institution** provisioning card
+    (`#add-institution-form`).
+  - Added entrance animations (`authPanelIn`, `authFadeUp`) and hover
+    transitions with `@media (prefers-reduced-motion: reduce)` fallbacks.
+
+### Checks actually run in F021
+
+- `pnpm --filter @school/web typecheck`: **passed**.
+- `pnpm --filter @school/web build` (Next.js 16.4.6 production build with
+  dynamic `/`, `/about`, `/account`, `/contact`, `/institutions`, `/login`,
+  `/modules`): **passed**.
+- `pnpm test:auth` (against the running `pnpm dev` servers and PostgreSQL):
+  **passed** (`PASS: password hashing; login; signed-in login
+  redirect/navigation; account refresh; logout; signed-out form; replay/expiry
+  denial; CSRF rejection; throttling`).
+- `pnpm test:memberships` (against the running `pnpm dev` servers and
+  PostgreSQL): **passed** (verified `/account` active-institution switching,
+  `Add institution` form creation, duplicate rejection, tampering rejection, and
+  membership grants/removals; synthetic fixtures cleaned up).
+- **Browser verification blocker:** Chrome DevTools could not connect
+  (`DevToolsActivePort` missing at
+  `C:\Users\YC COMPUTER\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`;
+  remote debugging disabled at `chrome://inspect/#remote-debugging`), so live
+  Chrome visual inspection of `/account` could not be automated.
+- No API source, schema, migration, or persistent database record changes were
+  made.
+
+### How to verify and next action
+
+1. With `pnpm dev` running, sign in at <http://localhost:3000/login> to land on
+   <http://localhost:3000/account>.
+2. Expected result:
+   - The top hero displays your welcome header alongside the dark-slate signed-in
+     profile card with **Sign out**, followed by the 4-card KPI row
+     (**Authorized institutions**, **Active institution**, **Scoped roles**,
+     **Campuses & members**).
+   - Switching the active institution updates the KPI strip, role badges, and
+     institution card **Active** highlight; **Recent office actions** and
+     **Add institution** work inline from the dashboard.
+
+Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
+automated Chrome rendering inspection; Next.js typecheck/build, `pnpm test:auth`,
+and `pnpm test:memberships` passed.
+Next: **F022 — academic structure foundation (academic years, terms, and
+school/college grade-program hierarchy)**; post-login dashboard UI polish used
+F021.
+
+## F020: modernize and animate sign-in page UI
 
 Status: **complete** (with explicit Chrome DevTools blocker reported below).
 Verified 2026-12-09 (Asia/Calcutta).
