@@ -1,6 +1,87 @@
 # Foundation status
 
-## Current task — F019: modernize header and navigation menu UI
+## Current task — F020: modernize and animate sign-in page UI
+
+Status: **complete** (with explicit Chrome DevTools blocker reported below).
+Verified 2026-12-09 (Asia/Calcutta).
+Scope: redesign `/login` (`apps/web/app/login/page.tsx`,
+`apps/web/app/login/login-controls.tsx`, and `apps/web/app/globals.css`) into a
+modern, animated split-panel sign-in experience while preserving all server-side
+authentication, redirect, error/signed-out feedback, and CSRF/server-action
+contracts.
+
+### What works and what changed
+
+- **Split-panel animated sign-in layout (`apps/web/app/login/page.tsx`,
+  `apps/web/app/globals.css`):**
+  - Left showcase panel (`.auth-showcase`) with deep slate-indigo gradient,
+    floating ambient orbs (`authFloatSlow`), subtle grid overlay, pulsing
+    `Protected Institutional Access` live indicator (`authPulseDot`),
+    staggered capability cards (`Server-enforced session security`,
+    `Institution & campus isolation`, `Scoped role permissions`), and capability
+    chips (`Schools`, `Colleges`, `5 Scoped Roles`, `8h Session TTL`).
+  - Right sign-in card (`.auth-card`) with animated top accent bar
+    (`authAccentShift`), `SC` brand badge, icon-equipped focus-glow input shells
+    (`.input-shell`), alert entrance/error-shake animations (`authAlertShake`,
+    `authFadeUp`), and footer links to `/modules` and `/contact`.
+  - Respects `@media (prefers-reduced-motion: reduce)` by disabling keyframe
+    animations and transitions.
+- **Interactive client controls (`apps/web/app/login/login-controls.tsx`):**
+  - `PasswordInput`: accessible Show/Hide password toggle button with
+    `aria-label` and `aria-pressed` state.
+  - `LoginSubmitButton`: `useFormStatus()`-backed submit button with hover
+    shimmer, sliding arrow icon, and animated spinner + `Signing in…` pending
+    state during form submission.
+- **Preserved server contracts:** kept `<form action={login}>`, signed-in
+  redirect to `/account`, `error=invalid`/`error=limited`/unavailable alerts,
+  `signedOut=1` status banner, and error fallback screen inside `<SiteHeader />`
+  and `<SiteFooter />`.
+
+### Checks actually run in F020
+
+- `pnpm --filter @school/web typecheck`: **passed**.
+- `pnpm --filter @school/web build` (Next.js 16.4.6 production build with
+  dynamic `/`, `/about`, `/account`, `/contact`, `/institutions`, `/login`,
+  `/modules`): **passed**.
+- `pnpm test:auth` (run outside sandbox against the running `pnpm dev` servers
+  and configured PostgreSQL database): **passed** (`PASS: password hashing;
+  login; signed-in login redirect/navigation; account refresh; logout;
+  signed-out form; replay/expiry denial; CSRF rejection; throttling`, synthetic
+  user/session cleaned up).
+- Live SSR checks against `http://127.0.0.1:3000`:
+  - `GET /login`: HTTP `200`, rendered `auth-shell`, `password-toggle`,
+    `auth-submit`, and `$ACTION_ID_`.
+  - `GET /login?error=invalid`: HTTP `200`, rendered `Invalid email or password.`.
+  - `GET /login?signedOut=1`: HTTP `200`, rendered `You have signed out.`.
+- **Browser verification blocker:** Chrome DevTools could not connect
+  (`DevToolsActivePort` missing at
+  `C:\Users\YC COMPUTER\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`;
+  remote debugging disabled at `chrome://inspect/#remote-debugging`), so live
+  Chrome visual and interactive rendering of `/login` could not be automated.
+- No API source, schema, migration, or persistent database record changes were
+  made.
+
+### How to verify and next action
+
+1. With `pnpm dev` running, open <http://localhost:3000/login> in your browser.
+2. Expected result:
+   - The split-panel sign-in stage animates smoothly into view with the
+     dark-indigo showcase on the left (stacked above or below on narrow screens)
+     and the elevated sign-in card on the right.
+   - Focusing inputs highlights `.input-shell`; clicking the eye icon toggles
+     password visibility; submitting shows `Signing in…` with a spinner before
+     redirecting to `/account` (or shaking the inline error banner on invalid
+     credentials).
+   - Opening `/login?signedOut=1` displays the green `You have signed out.`
+     status banner.
+
+Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
+automated Chrome rendering inspection; Next.js typecheck/build, live SSR HTML
+checks, and `pnpm test:auth` passed.
+Next: **F021 — academic structure foundation (academic years, terms, and
+school/college grade-program hierarchy)**; sign-in page UI polish used F020.
+
+## F019: modernize header and navigation menu UI
 
 Status: **complete** (with explicit Chrome DevTools blocker reported below).
 Verified 2026-12-09 (Asia/Calcutta).
