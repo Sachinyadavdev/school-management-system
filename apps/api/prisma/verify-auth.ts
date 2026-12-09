@@ -95,7 +95,9 @@ async function main() {
     assert.equal(signedOutLogin.status, 200);
     assert.ok((await signedOutLogin.text()).includes('name="password"'));
     const signedOutHome = await request(web);
-    assert.ok(/<a\b[^>]*href="\/login"/.test(await signedOutHome.text()));
+    const signedOutHomeHtml = await signedOutHome.text();
+    assert.ok(/<a\b[^>]*href="\/login"/.test(signedOutHomeHtml));
+    assert.ok(!/<a\b[^>]*href="\/account"/.test(signedOutHomeHtml));
 
     stage = 'expired and forged sessions';
     const expiredToken = randomBytes(32).toString('hex');

@@ -17,33 +17,29 @@ async function healthStatus() {
   } catch {
     return {
       label: 'API unreachable',
-      detail: 'The API did not respond. Check that it is running on port 3001.',
+      detail: 'The backend service did not respond.',
       healthy: false,
-      code: 'Offline',
     };
   }
   const body = await response.json().catch(() => null);
   if (response.status === 503 && body?.database === 'unavailable') {
     return {
       label: 'Database unavailable',
-      detail: 'The API is running, but its database check failed.',
+      detail: 'The service is running, but database connectivity failed.',
       healthy: false,
-      code: 'HTTP 503',
     };
   }
   if (response.ok && body?.status === 'ok' && body?.database === 'available') {
     return {
       label: 'All systems operational',
-      detail: 'The API successfully queried PostgreSQL.',
+      detail: 'Core services and PostgreSQL are connected and healthy.',
       healthy: true,
-      code: 'HTTP 200',
     };
   }
   return {
-    label: 'Unexpected API response',
-    detail: `The health endpoint returned HTTP ${response.status}.`,
+    label: 'Service degraded',
+    detail: `Health check returned status ${response.status}.`,
     healthy: false,
-    code: `HTTP ${response.status}`,
   };
 }
 
@@ -67,42 +63,41 @@ export default async function Home() {
         <div>
           <div className={health.healthy ? 'status-pill status-pill-healthy' : 'status-pill status-pill-danger'}>
             <span className="status-dot" aria-hidden="true" />
-            <span>{health.label}</span>
+            <span>{health.healthy ? 'School & College Operations Platform' : health.label}</span>
           </div>
-          <p className="eyebrow">UNIFIED ACADEMIC OPERATIONS</p>
-          <h1 id="hero-title">School and College Management System</h1>
+          <h1 id="hero-title">Run schools, colleges, and campuses in one unified workspace.</h1>
           <p className="intro">
-            One multi-institution platform for schools, colleges, and their campuses—built with
-            server-enforced memberships, scoped role permissions, and live PostgreSQL verification.
+            Manage institutions, organize campus directories, switch active contexts effortlessly,
+            and enforce role-based office permissions across every team.
           </p>
           <div className="actions-row" style={{ marginTop: 22 }}>
             {account ? (
               <>
-                <Link href="/institutions" className="btn-link">Open institutions &amp; roles</Link>
+                <Link href="/institutions" className="btn-link">Open institutions</Link>
                 <Link href="/account" className="btn-link btn-link-secondary">
-                  Switch active institution
+                  My account
                 </Link>
               </>
             ) : (
               <>
-                <Link href="/login" className="btn-link">Sign in to workspace</Link>
+                <Link href="/login" className="btn-link">Sign in</Link>
                 <Link href="/modules" className="btn-link btn-link-secondary">Explore modules</Link>
               </>
             )}
           </div>
         </div>
 
-        <aside className="hero-side-card" aria-label={account ? 'Your workspace summary' : 'Platform readiness'}>
+        <aside className="hero-side-card" aria-label={account ? 'Your workspace summary' : 'Platform highlights'}>
           {account ? (
             <>
               <div>
-                <p className="stat-label">Signed-in workspace</p>
+                <p className="stat-label">Active workspace</p>
                 <h2 style={{ marginBottom: 4 }}>{account.name}</h2>
                 <p className="muted" style={{ margin: 0 }}>{account.email}</p>
               </div>
 
               <div>
-                <p className="stat-label">Active institution</p>
+                <p className="stat-label">Current institution</p>
                 {activeInstitution ? (
                   <>
                     <div className="badge-row" style={{ marginBottom: 8 }}>
@@ -124,7 +119,7 @@ export default async function Home() {
                   </>
                 ) : (
                   <p className="muted" style={{ margin: 0 }}>
-                    No active institution selected yet.{' '}
+                    No active institution selected.{' '}
                     <Link href="/account">Choose one on My account</Link>.
                   </p>
                 )}
@@ -148,32 +143,23 @@ export default async function Home() {
           ) : (
             <>
               <div>
-                <p className="stat-label">Platform readiness</p>
-                <h2 style={{ marginBottom: 6 }}>Foundation services online</h2>
+                <p className="stat-label">Built for institutions</p>
+                <h2 style={{ marginBottom: 6 }}>Structured multi-campus control</h2>
                 <p className="muted" style={{ margin: 0 }}>
-                  Every session authenticates against PostgreSQL, enforces same-origin server actions,
-                  and scopes every record to the caller&apos;s authorized institution and role.
+                  Keep school and college operations cleanly separated while giving leadership,
+                  registrars, teachers, students, and guardians clear access.
                 </p>
               </div>
               <div className="badge-row">
-                <span className="badge badge-school">School</span>
-                <span className="badge badge-college">College</span>
-                <span className="badge badge-admin">Institution Admin</span>
-                <span className="badge badge-registrar">Registrar</span>
+                <span className="badge badge-school">Schools</span>
+                <span className="badge badge-college">Colleges</span>
+                <span className="badge badge-admin">Admins</span>
+                <span className="badge badge-registrar">Registrars</span>
               </div>
-              <div className="mini-metrics">
-                <div className="mini-metric">
-                  <div className="mini-metric-value">2</div>
-                  <div className="mini-metric-label">Org types</div>
-                </div>
-                <div className="mini-metric">
-                  <div className="mini-metric-value">5</div>
-                  <div className="mini-metric-label">Scoped roles</div>
-                </div>
-                <div className="mini-metric">
-                  <div className="mini-metric-value">8h</div>
-                  <div className="mini-metric-label">Session TTL</div>
-                </div>
+              <div className="actions-row" style={{ marginTop: 0 }}>
+                <Link href="/about" className="btn-link btn-link-secondary" style={{ width: '100%' }}>
+                  Learn about the platform
+                </Link>
               </div>
             </>
           )}
@@ -184,9 +170,9 @@ export default async function Home() {
         <section aria-labelledby="your-institutions-title">
           <div className="card-header">
             <div>
-              <h2 id="your-institutions-title" style={{ margin: 0 }}>Your authorized institutions</h2>
+              <h2 id="your-institutions-title" style={{ margin: 0 }}>Your institutions</h2>
               <p className="muted" style={{ margin: '4px 0 0' }}>
-                Scoped strictly to your active account memberships.
+                Quick overview of the schools and colleges assigned to your account.
               </p>
             </div>
             <Link href="/institutions" className="btn-link btn-link-secondary">Manage all</Link>
@@ -232,86 +218,61 @@ export default async function Home() {
         </section>
       )}
 
-      <div className="grid-3" aria-label="Core capabilities">
+      <div className="grid-3" aria-label="Platform highlights">
         <article className="feature-card">
           <span className="feature-icon" aria-hidden="true">01</span>
-          <h2>Schools, colleges &amp; campuses</h2>
+          <h2>Institution &amp; campus control</h2>
           <p className="muted" style={{ margin: 0 }}>
-            Operate both <strong>School</strong> and <strong>College</strong> institutions in one system.
-            Campus codes (such as <code>MAIN</code>) are isolated and unique within each institution.
+            Operate independent <strong>School</strong> and <strong>College</strong> institutions with
+            dedicated campus directories and strict per-institution isolation.
           </p>
         </article>
 
         <article className="feature-card">
           <span className="feature-icon" aria-hidden="true">02</span>
-          <h2>Hardened authentication</h2>
+          <h2>Role-based workspaces</h2>
           <p className="muted" style={{ margin: 0 }}>
-            Credentials use salted OWASP scrypt hashes, opaque 256-bit tokens are stored as SHA-256
-            digests, and sign-out revokes sessions immediately in PostgreSQL.
+            Support multiple roles per person across <strong>Admin</strong>, <strong>Registrar</strong>,{' '}
+            <strong>Teacher</strong>, <strong>Student</strong>, and <strong>Guardian</strong> scopes.
           </p>
         </article>
 
         <article className="feature-card">
           <span className="feature-icon" aria-hidden="true">03</span>
-          <h2>Scoped role permissions</h2>
+          <h2>Seamless context switching</h2>
           <p className="muted" style={{ margin: 0 }}>
-            Assign multiple roles per member—<strong>Institution Admin</strong>, <strong>Registrar</strong>,{' '}
-            <strong>Teacher</strong>, <strong>Student</strong>, and <strong>Guardian</strong>—with server-side checks.
+            Switch active institutions per session while keeping personal account identity separate and
+            every action verified on the server.
           </p>
         </article>
       </div>
 
       <div className="grid-2">
-        <section aria-labelledby="health-title">
+        <section aria-labelledby="roles-overview-title">
           <div className="card-header">
-            <h2 id="health-title" style={{ margin: 0 }}>System health</h2>
-            <span className="badge badge-code">{health.code}</span>
+            <h2 id="roles-overview-title" style={{ margin: 0 }}>Built for every campus role</h2>
+            <Link href="/modules" className="btn-link btn-link-secondary button-sm">View modules</Link>
           </div>
-          <p className={health.healthy ? 'status healthy' : 'status unavailable'}>{health.label}</p>
-          <p style={{ margin: '0 0 8px' }}>{health.detail}</p>
-          <p className="muted" style={{ margin: 0 }}>Checked on this request. Refresh to check again.</p>
-          <div className="actions-row">
-            <Link href="/" className="btn-link btn-link-secondary">Refresh check</Link>
+          <div className="badge-row" style={{ marginBottom: 14 }}>
+            <span className="badge badge-admin">Institution Admin</span>
+            <span className="badge badge-registrar">Registrar</span>
+            <span className="badge badge-teacher">Teacher</span>
+            <span className="badge badge-student">Student</span>
+            <span className="badge badge-guardian">Guardian</span>
           </div>
+          <p className="muted" style={{ margin: 0 }}>
+            Administrators manage memberships and roles, registrars oversee campuses and official
+            office actions, and faculty, students, and guardians receive tailored access.
+          </p>
         </section>
 
-        <section aria-labelledby="workflow-title">
-          <h2 id="workflow-title">Workspace workflow</h2>
-          <ol className="workflow-list">
-            <li className="workflow-step">
-              <span className="step-num" aria-hidden="true">1</span>
-              <div>
-                <strong>{account ? 'Authenticated session' : 'Sign in to your account'}</strong>
-                <div className="muted">
-                  {account
-                    ? `Signed in as ${account.email}.`
-                    : 'Use your email and password on the Sign in screen to start a session.'}
-                </div>
-              </div>
-            </li>
-            <li className="workflow-step">
-              <span className="step-num" aria-hidden="true">2</span>
-              <div>
-                <strong>Select or add an institution</strong>
-                <div className="muted">
-                  Switch your active School or College on{' '}
-                  {account ? <Link href="/account">My account</Link> : <strong>My account</strong>} without
-                  changing your identity.
-                </div>
-              </div>
-            </li>
-            <li className="workflow-step">
-              <span className="step-num" aria-hidden="true">3</span>
-              <div>
-                <strong>Manage campuses, roles &amp; office actions</strong>
-                <div className="muted">
-                  Open{' '}
-                  {account ? <Link href="/institutions">Institutions</Link> : <strong>Institutions</strong>}{' '}
-                  to add campuses, assign roles, and record Registrar actions.
-                </div>
-              </div>
-            </li>
-          </ol>
+        <section aria-labelledby="health-title">
+          <div className="card-header">
+            <h2 id="health-title" style={{ margin: 0 }}>Service status</h2>
+            <Link href="/" className="btn-link btn-link-secondary button-sm">Refresh</Link>
+          </div>
+          <p className={health.healthy ? 'status healthy' : 'status unavailable'}>{health.label}</p>
+          <p className="muted" style={{ margin: 0 }}>{health.detail}</p>
         </section>
       </div>
 

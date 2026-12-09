@@ -18,24 +18,24 @@ export function SiteFooter({
             <span>School &amp; College Management System</span>
           </Link>
           <p className="footer-desc">
-            Unified operations for schools, colleges, and their campuses—built with isolated
-            institution memberships, scoped role permissions, and PostgreSQL persistence.
+            Unified academic administration for schools, colleges, and multi-campus organizations
+            with isolated memberships and role-based permissions.
           </p>
           {typeof healthy === 'boolean' ? (
             <div className={healthy ? 'footer-status footer-status-ok' : 'footer-status footer-status-warn'}>
               <span className="status-dot" aria-hidden="true" />
-              <span>{healthy ? 'PostgreSQL & API operational' : 'Service attention required'}</span>
+              <span>{healthy ? 'All services operational' : 'Service attention required'}</span>
             </div>
           ) : (
             <div className="footer-status footer-status-neutral">
               <span className="status-dot" aria-hidden="true" />
-              <span>Server-enforced session &amp; institution scope</span>
+              <span>Protected multi-institution workspace</span>
             </div>
           )}
         </div>
 
         <div>
-          <p className="footer-heading">Explore</p>
+          <p className="footer-heading">Platform</p>
           <ul className="footer-list">
             <li><Link href="/">Home</Link></li>
             <li><Link href="/modules">Modules</Link></li>
@@ -60,22 +60,22 @@ export function SiteFooter({
         </div>
 
         <div>
-          <p className="footer-heading">Platform stack</p>
+          <p className="footer-heading">Institutions &amp; Roles</p>
           <div className="footer-tags">
-            <span className="footer-tag">Next.js App Router</span>
-            <span className="footer-tag">NestJS API</span>
-            <span className="footer-tag">Prisma + PostgreSQL</span>
-            <span className="footer-tag">OWASP scrypt</span>
+            <span className="footer-tag">Schools</span>
+            <span className="footer-tag">Colleges</span>
+            <span className="footer-tag">Registrars</span>
+            <span className="footer-tag">Faculty &amp; Students</span>
           </div>
         </div>
       </div>
 
       <div className="footer-bottom">
-        <span>School and College Management System · Foundation Workspace</span>
+        <span>School and College Management System</span>
         <div className="footer-pills">
           <span className="footer-pill">School</span>
           <span className="footer-pill">College</span>
-          <span className="footer-pill">5 Scoped Roles</span>
+          <span className="footer-pill">Multi-Campus</span>
         </div>
       </div>
     </footer>
