@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { login } from '../auth-actions';
 import { currentAccount } from '../auth';
+import { SiteFooter } from '../site-footer';
+import { SiteHeader } from '../site-header';
 
 export default async function Login({ searchParams }: {
   searchParams: Promise<{ error?: string; signedOut?: string }>;
@@ -10,15 +12,7 @@ export default async function Login({ searchParams }: {
   try { account = await currentAccount(); } catch {
     return (
       <main>
-        <header className="topbar">
-          <Link href="/" className="brand">
-            <span className="brand-mark" aria-hidden="true">SC</span>
-            <span>School &amp; College</span>
-          </Link>
-          <nav aria-label="Account">
-            <Link href="/">Home</Link>
-          </nav>
-        </header>
+        <SiteHeader activePath="/login" account={null} />
         <section className="auth-wrap">
           <h1>Sign-in unavailable</h1>
           <p role="alert" className="alert alert-danger">We cannot check your session right now. Please try again.</p>
@@ -34,16 +28,7 @@ export default async function Login({ searchParams }: {
     : params.error ? 'Sign-in is temporarily unavailable. Please try again.' : null;
   return (
     <main>
-      <header className="topbar">
-        <Link href="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">SC</span>
-          <span>School &amp; College</span>
-        </Link>
-        <nav aria-label="Account">
-          <Link href="/">Home</Link>
-          <Link href="/login" aria-current="page">Sign in</Link>
-        </nav>
-      </header>
+      <SiteHeader activePath="/login" account={null} />
 
       <section className="auth-wrap">
         <p className="eyebrow">AUTHENTICATION</p>
@@ -65,6 +50,7 @@ export default async function Login({ searchParams }: {
           <button type="submit">Sign in</button>
         </form>
       </section>
+      <SiteFooter signedIn={false} />
     </main>
   );
 }

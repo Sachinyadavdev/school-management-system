@@ -1,6 +1,153 @@
 # Foundation status
 
-## Current task — F017: modernize and complete home page UI
+## Current task — F019: modernize header and navigation menu UI
+
+Status: **complete** (with explicit Chrome DevTools blocker reported below).
+Verified 2026-12-09 (Asia/Calcutta).
+Scope: replace the basic `.topbar` across all screens with a reusable, modern,
+responsive header and navigation menu (`apps/web/app/site-header.tsx` and
+`apps/web/app/globals.css`) while preserving all existing auth navigation
+invariants.
+
+### What works and what changed
+
+- **Reusable header & menu (`apps/web/app/site-header.tsx`,
+  `apps/web/app/globals.css`):**
+  - Added sticky, frosted-glass `<SiteHeader />` (`.site-header`) featuring:
+    1. **Brand lockup:** gradient `SC` mark + two-line `School & College` /
+       `Management System` title.
+    2. **Segmented navigation menu (`.nav-menu`):** active-pill highlighting
+       (`aria-current="page"`) for **Home** (`/`), **Institutions & Roles**
+       (`/institutions`, signed in) or **Sign in** (`/login`, signed out), and
+       **My account** (`/account`).
+    3. **Context & user actions (`.header-actions`):**
+       - **Signed in:** displays the active institution pill (`context-pill`
+         with School/College status dot and institution code, or `Select
+         institution`), plus a user avatar chip (initials + name linking to
+         `/account`), with zero `/login` links.
+       - **Signed out:** displays a primary **Sign in** CTA pill.
+    4. **Responsive mobile menu (`.mobile-menu`):** native `<details>`
+       hamburger dropdown panel (`<= 860px`) showing user/institution context
+       and all navigation links without client-side JS dependencies.
+- **Applied across all routes:** rendered `<SiteHeader />` on
+  `apps/web/app/page.tsx`, `apps/web/app/login/page.tsx`,
+  `apps/web/app/account/page.tsx`, and `apps/web/app/institutions/page.tsx`.
+
+### Checks actually run in F019
+
+- `pnpm --filter @school/web typecheck`: **passed**.
+- `pnpm --filter @school/web build` (Next.js 16.4.6 production build with
+  dynamic `/`, `/account`, `/institutions`, `/login`): **passed**.
+- Reused the user's running `pnpm dev` servers on ports `3000` and `3001` (left
+  running untouched):
+  - `GET http://127.0.0.1:3000/` returned HTTP `200` with `site-header` and
+    `mobile-menu`; `GET http://127.0.0.1:3000/login` returned HTTP `200` with
+    `site-header`.
+  - `pnpm test:auth`: **passed** (confirming signed-in `/` hides `/login` and
+    keeps `/account`, signed-out `/` shows `/login`, and login/refresh/logout
+    remain intact).
+  - `pnpm test:memberships`: **passed** (confirming `/account` and
+    `/institutions` selectors, Add institution, and membership workflows remain
+    intact).
+- **Browser verification blocker:** Chrome DevTools could not connect
+  (`DevToolsActivePort` missing at `C:\Users\YC COMPUTER\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`;
+  remote debugging disabled at `chrome://inspect/#remote-debugging`), so live
+  Chrome visual inspection of the header and mobile menu could not be automated
+  in F019.
+- `git diff --check`: **passed** after updating `docs/STATUS.md`.
+- No API source, schema, migration, or database record changes were needed.
+
+### How to verify and next action
+
+1. With `pnpm dev` running, open <http://localhost:3000> (or `/login`,
+   `/account`, `/institutions`) in your browser.
+2. Expected result:
+   - Sticky frosted-glass header displays the `SC` brand lockup, segmented
+     navigation pills with active highlight, **Sign in** button when signed out,
+     or active institution pill + initials user chip when signed in.
+   - Resizing the browser below `860px` switches the desktop menu to the
+     **Menu** dropdown button.
+
+Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
+automated Chrome rendering inspection; Next.js build, live SSR HTML checks,
+`pnpm test:auth`, and `pnpm test:memberships` passed.
+Next: **F020 — academic structure foundation (academic years, terms, and
+school/college grade-program hierarchy)**; header and menu UI polish used F019.
+
+## F018: modernize site footer UI
+
+Status: **complete** (with explicit Chrome DevTools blocker reported below).
+Verified 2026-12-09 (Asia/Calcutta).
+Scope: redesign the footer into a cohesive, modern, reusable component
+(`apps/web/app/site-footer.tsx`) and apply it consistently across `/`,
+`/login`, `/account`, and `/institutions` while preserving all existing auth
+navigation invariants.
+
+### What works and what changed
+
+- **Reusable modern footer (`apps/web/app/site-footer.tsx`,
+  `apps/web/app/globals.css`):**
+  - Replaced the plain border-top footer with a dark-slate gradient card
+    (`.site-footer`) featuring a responsive 4-column `.footer-grid`:
+    1. Brand & summary column (`School & College Management System`, mission
+       summary, and live status pill: **PostgreSQL & API operational** /
+       **Service attention required** on `/` or **Server-enforced session &
+       institution scope** on inner pages).
+    2. **Workspace** navigation links (`Home`, `Institutions & roles` when
+       signed in or `Sign in` when signed out, `My account` — keeping `/login`
+       hidden when signed in).
+    3. **Implemented modules** links (`Schools & colleges`, `Campus directory`,
+       `Scoped roles & office`, routing to `/institutions` when signed in or
+       `/login` when signed out).
+    4. **Platform stack** tags (`Next.js App Router`, `NestJS API`, `Prisma +
+       PostgreSQL`, `OWASP scrypt`).
+  - Added a structured `.footer-bottom` bar with capability pills (`School`,
+    `College`, `5 Scoped Roles`).
+- **Pages updated:** rendered `<SiteFooter />` on `apps/web/app/page.tsx`,
+  `apps/web/app/login/page.tsx`, `apps/web/app/account/page.tsx`, and
+  `apps/web/app/institutions/page.tsx`.
+
+### Checks actually run in F018
+
+- `pnpm --filter @school/web typecheck`: **passed**.
+- `pnpm --filter @school/web build` (Next.js 16.4.6 production build with
+  dynamic `/`, `/account`, `/institutions`, `/login`): **passed**.
+- Reused the user's running `pnpm dev` servers on ports `3000` and `3001` (left
+  running untouched):
+  - `GET http://127.0.0.1:3000/` and `GET http://127.0.0.1:3000/login` both
+    returned HTTP `200` containing `footer-grid` and `Implemented modules`.
+  - `pnpm test:auth`: **passed** (confirming signed-in `/` still hides
+    `/login` and keeps `/account`, signed-out `/` keeps `/login`, and
+    login/refresh/logout remain intact).
+  - `pnpm test:memberships`: **passed** (confirming `/account` and
+    `/institutions` selectors and flows remain intact).
+- **Browser verification blocker:** Chrome DevTools could not connect
+  (`DevToolsActivePort` missing at `C:\Users\YC COMPUTER\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`;
+  remote debugging disabled at `chrome://inspect/#remote-debugging`), so live
+  Chrome visual inspection of the footer could not be automated in F018.
+- `git diff --check`: **passed** after updating `docs/STATUS.md`.
+- No API source, schema, migration, or database record changes were needed.
+
+### How to verify and next action
+
+1. With `pnpm dev` running, open <http://localhost:3000> (or `/login`,
+   `/account`, `/institutions`) in your browser and scroll to the bottom.
+2. Expected result:
+   - The dark-slate footer card renders with 4 responsive columns (Brand +
+     status chip, **Workspace**, **Implemented modules**, and **Platform stack**)
+     plus the bottom bar with `School`, `College`, and `5 Scoped Roles` pills.
+   - When signed out, footer links point to **Sign in**; when signed in,
+     footer links point to **Institutions & roles** and **My account** with no
+     **Sign in** link exposed on `/`.
+
+Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
+automated Chrome rendering inspection; Next.js build, live SSR HTML checks,
+`pnpm test:auth`, and `pnpm test:memberships` passed.
+Next: **F020 — academic structure foundation (academic years, terms, and
+school/college grade-program hierarchy)**; footer UI polish used F018 and
+header/menu UI polish used F019.
+
+## F017: modernize and complete home page UI
 
 Status: **complete** (with explicit Chrome DevTools blocker reported below).
 Verified 2026-12-09 (Asia/Calcutta).
@@ -74,8 +221,9 @@ strict institution-scope enforcement and all auth navigation contracts.
 Blocker (browser tool only): Chrome `DevToolsActivePort` was absent, preventing
 automated Chrome rendering inspection; Next.js build, live SSR HTML check, and
 `pnpm test:auth` passed.
-Next: **F018 — academic structure foundation (academic years, terms, and
-school/college grade-program hierarchy)**; home page UI polish used F017.
+Next: **F019 — academic structure foundation (academic years, terms, and
+school/college grade-program hierarchy)**; home page UI polish used F017 and
+footer UI polish used F018.
 
 ## F016: scoped role assignments and server-side permission checks
 
@@ -754,13 +902,14 @@ Run from the repository root (`school-management-system`):
 - Live `pnpm dev` server availability, browser UI checks, `pnpm typecheck`,
   `pnpm build`, `pnpm test:auth`, and `pnpm test:memberships` were not rerun in
   F009.
-- Next: **F018 — academic structure foundation (academic years, terms, and
+- Next: **F020 — academic structure foundation (academic years, terms, and
   school/college grade-program hierarchy)**;
   foundation re-verification used F009, startup repair used F010, startup
   re-verification used F011, Institution & Campus UI/verification used F012,
   auth verification used F013, membership/selector verification used F014,
   UI institution/membership management used F015, scoped roles/permissions
-  used F016, and home page UI polish used F017.
+  used F016, home page UI polish used F017, footer UI polish used F018, and
+  header/menu UI polish used F019.
 
 ## F008: redirect signed-in users away from login
 
@@ -1278,7 +1427,7 @@ mismatch is superseded by today's successful probe; no environment repair was ma
 - An isolated test database and credentials have not been identified or created.
   Do not use the configured database for future mutating tests.
 
-## Exact next action — F018: academic structure foundation (academic years, terms, and school/college grade-program hierarchy)
+## Exact next action — F020: academic structure foundation (academic years, terms, and school/college grade-program hierarchy)
 
 On the next request, define the required membership roles, bootstrap access, and
 allowed actions, then implement a reachable, protected membership-management

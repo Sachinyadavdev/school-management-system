@@ -6,6 +6,8 @@ import {
 } from '../auth';
 import { createInstitution, logout, selectInstitution } from '../auth-actions';
 import { ROLE_BADGE_CLASS, ROLE_LABELS } from '../roles';
+import { SiteFooter } from '../site-footer';
+import { SiteHeader } from '../site-header';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,13 +18,7 @@ export default async function AccountPage({ searchParams }: {
   try { account = await currentAccount(); } catch {
     return (
       <main>
-        <header className="topbar">
-          <Link href="/" className="brand">
-            <span className="brand-mark" aria-hidden="true">SC</span>
-            <span>School &amp; College</span>
-          </Link>
-          <nav aria-label="Account"><Link href="/">Home</Link></nav>
-        </header>
+        <SiteHeader activePath="/account" account={null} />
         <section>
           <h1>Account unavailable</h1>
           <p role="alert" className="alert alert-danger">
@@ -61,17 +57,7 @@ export default async function AccountPage({ searchParams }: {
 
   return (
     <main>
-      <header className="topbar">
-        <Link href="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">SC</span>
-          <span>School &amp; College</span>
-        </Link>
-        <nav aria-label="Primary">
-          <Link href="/">Home</Link>
-          <Link href="/institutions">Institutions</Link>
-          <Link href="/account" aria-current="page">My account</Link>
-        </nav>
-      </header>
+      <SiteHeader activePath="/account" account={account} activeInstitution={context?.activeInstitution ?? null} />
 
       <div className="page-header">
         <p className="eyebrow">ACCOUNT &amp; CONTEXT</p>
@@ -210,6 +196,7 @@ export default async function AccountPage({ searchParams }: {
           <button type="submit">Add institution</button>
         </form>
       </section>
+      <SiteFooter signedIn />
     </main>
   );
 }

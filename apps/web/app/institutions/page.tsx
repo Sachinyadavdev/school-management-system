@@ -10,6 +10,8 @@ import {
 import {
   canManageInstitution, canPerformOfficeActions, INSTITUTION_ROLES, ROLE_BADGE_CLASS, ROLE_LABELS,
 } from '../roles';
+import { SiteFooter } from '../site-footer';
+import { SiteHeader } from '../site-header';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,13 +30,7 @@ export default async function InstitutionsPage({ searchParams }: {
   try { account = await currentAccount(); } catch {
     return (
       <main>
-        <header className="topbar">
-          <Link href="/" className="brand">
-            <span className="brand-mark" aria-hidden="true">SC</span>
-            <span>School &amp; College</span>
-          </Link>
-          <nav aria-label="Primary"><Link href="/">Home</Link></nav>
-        </header>
+        <SiteHeader activePath="/institutions" account={null} />
         <section>
           <h1>Institutions unavailable</h1>
           <p role="alert" className="alert alert-danger">
@@ -142,17 +138,7 @@ export default async function InstitutionsPage({ searchParams }: {
 
   return (
     <main>
-      <header className="topbar">
-        <Link href="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">SC</span>
-          <span>School &amp; College</span>
-        </Link>
-        <nav aria-label="Primary">
-          <Link href="/">Home</Link>
-          <Link href="/institutions" aria-current="page">Institutions</Link>
-          <Link href="/account">My account</Link>
-        </nav>
-      </header>
+      <SiteHeader activePath="/institutions" account={account} activeInstitution={activeInstitution} />
 
       <div className="page-header">
         <p className="eyebrow">INSTITUTIONS, ROLES &amp; OFFICE PERMISSIONS</p>
@@ -563,6 +549,7 @@ export default async function InstitutionsPage({ searchParams }: {
           )}
         </>
       )}
+      <SiteFooter signedIn />
     </main>
   );
 }

@@ -3,6 +3,8 @@ import {
   currentAccount, currentInstitutionDirectory, type InstitutionDirectory,
 } from './auth';
 import { ROLE_BADGE_CLASS, ROLE_LABELS } from './roles';
+import { SiteFooter } from './site-footer';
+import { SiteHeader } from './site-header';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,26 +61,7 @@ export default async function Home() {
 
   return (
     <main>
-      <header className="topbar">
-        <Link href="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">SC</span>
-          <span>School &amp; College</span>
-        </Link>
-        <nav aria-label="Account">
-          <Link href="/" aria-current="page">Home</Link>
-          {account ? (
-            <>
-              <Link href="/institutions">Institutions</Link>
-              <Link href="/account">My account</Link>
-            </>
-          ) : (
-            <>
-              <Link href="/login">Sign in</Link>
-              <Link href="/account">My account</Link>
-            </>
-          )}
-        </nav>
-      </header>
+      <SiteHeader activePath="/" account={account} activeInstitution={activeInstitution} />
 
       <section className="hero-panel" aria-labelledby="hero-title">
         <div>
@@ -330,14 +313,7 @@ export default async function Home() {
         </section>
       </div>
 
-      <footer className="site-footer">
-        <span>School and College Management System · PostgreSQL + Prisma + NestJS + Next.js</span>
-        <div className="footer-links">
-          <Link href="/">Home</Link>
-          {account ? <Link href="/institutions">Institutions</Link> : <Link href="/login">Sign in</Link>}
-          <Link href="/account">My account</Link>
-        </div>
-      </footer>
+      <SiteFooter signedIn={Boolean(account)} healthy={health.healthy} />
     </main>
   );
 }
