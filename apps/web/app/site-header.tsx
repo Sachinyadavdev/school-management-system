@@ -1,6 +1,15 @@
 import Link from 'next/link';
 import type { Account, Institution } from './auth';
 
+export type NavPath =
+  | '/'
+  | '/modules'
+  | '/about'
+  | '/contact'
+  | '/institutions'
+  | '/account'
+  | '/login';
+
 function initialsFor(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'U';
@@ -13,20 +22,24 @@ export function SiteHeader({
   account,
   activeInstitution,
 }: {
-  activePath: '/' | '/institutions' | '/account' | '/login';
+  activePath: NavPath;
   account: Account | null;
   activeInstitution?: Institution | null;
 }) {
-  const navItems = account
+  const navItems: Array<{ href: NavPath; label: string }> = account
     ? [
         { href: '/', label: 'Home' },
-        { href: '/institutions', label: 'Institutions & Roles' },
+        { href: '/modules', label: 'Modules' },
+        { href: '/institutions', label: 'Institutions' },
+        { href: '/about', label: 'About' },
+        { href: '/contact', label: 'Contact' },
         { href: '/account', label: 'My account' },
       ]
     : [
         { href: '/', label: 'Home' },
-        { href: '/login', label: 'Sign in' },
-        { href: '/account', label: 'My account' },
+        { href: '/modules', label: 'Modules' },
+        { href: '/about', label: 'About' },
+        { href: '/contact', label: 'Contact' },
       ];
 
   return (
@@ -81,7 +94,9 @@ export function SiteHeader({
               </Link>
             </>
           ) : (
-            <Link href="/login" className="nav-cta">Sign in</Link>
+            <Link href="/login" className="nav-cta" aria-current={activePath === '/login' ? 'page' : undefined}>
+              Sign in
+            </Link>
           )}
 
           <details className="mobile-menu">
@@ -116,6 +131,15 @@ export function SiteHeader({
                     {item.label}
                   </Link>
                 ))}
+                {!account && (
+                  <Link
+                    href="/login"
+                    className="mobile-nav-link"
+                    aria-current={activePath === '/login' ? 'page' : undefined}
+                  >
+                    Sign in
+                  </Link>
+                )}
               </nav>
             </div>
           </details>

@@ -35,24 +35,27 @@ export function SiteFooter({
         </div>
 
         <div>
-          <p className="footer-heading">Workspace</p>
+          <p className="footer-heading">Explore</p>
           <ul className="footer-list">
             <li><Link href="/">Home</Link></li>
-            {signedIn ? (
-              <li><Link href="/institutions">Institutions &amp; roles</Link></li>
-            ) : (
-              <li><Link href="/login">Sign in</Link></li>
-            )}
-            <li><Link href="/account">My account</Link></li>
+            <li><Link href="/modules">Modules</Link></li>
+            <li><Link href="/about">About</Link></li>
+            <li><Link href="/contact">Contact</Link></li>
           </ul>
         </div>
 
         <div>
-          <p className="footer-heading">Implemented modules</p>
+          <p className="footer-heading">Workspace</p>
           <ul className="footer-list">
-            <li><Link href={workspaceHref}>Schools &amp; colleges</Link></li>
+            {signedIn ? (
+              <>
+                <li><Link href="/institutions">Institutions &amp; roles</Link></li>
+                <li><Link href="/account">My account</Link></li>
+              </>
+            ) : (
+              <li><Link href="/login">Sign in</Link></li>
+            )}
             <li><Link href={workspaceHref}>Campus directory</Link></li>
-            <li><Link href={workspaceHref}>Scoped roles &amp; office</Link></li>
           </ul>
         </div>
 

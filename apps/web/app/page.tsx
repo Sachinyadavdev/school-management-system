@@ -86,7 +86,7 @@ export default async function Home() {
             ) : (
               <>
                 <Link href="/login" className="btn-link">Sign in to workspace</Link>
-                <Link href="/account" className="btn-link btn-link-secondary">Account portal</Link>
+                <Link href="/modules" className="btn-link btn-link-secondary">Explore modules</Link>
               </>
             )}
           </div>
@@ -294,7 +294,8 @@ export default async function Home() {
               <div>
                 <strong>Select or add an institution</strong>
                 <div className="muted">
-                  Switch your active School or College on <Link href="/account">My account</Link> without
+                  Switch your active School or College on{' '}
+                  {account ? <Link href="/account">My account</Link> : <strong>My account</strong>} without
                   changing your identity.
                 </div>
               </div>
@@ -304,8 +305,9 @@ export default async function Home() {
               <div>
                 <strong>Manage campuses, roles &amp; office actions</strong>
                 <div className="muted">
-                  Open <Link href="/institutions">Institutions</Link> to add campuses, assign roles, and
-                  record Registrar actions.
+                  Open{' '}
+                  {account ? <Link href="/institutions">Institutions</Link> : <strong>Institutions</strong>}{' '}
+                  to add campuses, assign roles, and record Registrar actions.
                 </div>
               </div>
             </li>
