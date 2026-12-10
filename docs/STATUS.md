@@ -14,21 +14,24 @@ membership, campus, role, and office-action workflow.
 
 - **Reusable dashboard shell & sidebar (`apps/web/app/dashboard-shell.tsx`,
   `apps/web/app/globals.css`):**
-  - Added `<DashboardShell />` (`.dash-shell`) combining `<SiteHeader />`, a
-    sticky left `.dash-sidebar`, the `.dash-workspace` main panel, and
-    `<SiteFooter signedIn />`.
+  - Added `<DashboardShell />` (`.dash-shell`) with a sticky full-height
+    dark-slate left sidebar (`.dash-sidebar`, `height: calc(100vh - 36px)`)
+    paired with `.dash-main-col` (a compact `.dash-topbar` workspace bar,
+    `.dash-workspace`, and `<SiteFooter signedIn />`).
   - **Sidebar sections:**
+    - Brand header (`SC` lockup + `School & College / Management System`).
     - Active workspace context summary (active institution badge, code, name,
       and scoped roles, or link to select one).
-    - Primary dashboard navigation (**Dashboard overview** `/account`,
-      **Institutions & roles** `/institutions`) with active highlight
-      (`aria-current="page"`), contextual in-page anchor shortcuts, and
-      platform links (**Modules**, **Platform home**).
-    - Dark-slate signed-in profile footer card with initials avatar, name,
-      email, and **Sign out** form (kept as the first form in the DOM on
-      `/account`).
-  - Responsive layout collapses smoothly to a compact top workspace bar at
-    `<= 1060px`.
+    - Scrollable middle navigation (`.dash-side-scroll`) with **Dashboard
+      overview** (`/account`), **Institutions & roles** (`/institutions`)
+      (`aria-current="page"` gradient pill highlight), contextual in-page
+      anchor shortcuts, and platform links (**Modules**, **Platform home**).
+    - Pinned bottom profile footer (`.dash-profile-footer`) with `min-width: 0`
+      truncation for long names/emails and the **Sign out** form (kept as the
+      first form in the DOM on `/account`), ensuring it stays visible inside
+      standard laptop viewports without clipping.
+  - Responsive layout collapses cleanly below `1020px` into a horizontal
+    navigation & profile bar above the workspace cards.
 - **Unified `/account` & `/institutions` dashboard experience:**
   - Updated `apps/web/app/account/page.tsx` and
     `apps/web/app/institutions/page.tsx` to render inside `<DashboardShell />`
